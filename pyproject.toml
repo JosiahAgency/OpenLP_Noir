@@ -68,6 +68,7 @@ dependencies = [
     "flask-cors",
     "lxml",
     "Mako",
+    "packaging",
     "pillow",
     "platformdirs",
     "PyICU; platform_system != 'Windows'",
@@ -138,6 +139,8 @@ template = "{version}"
 [tool.hatch.build.targets.sdist]
 include = [
     "/openlp",
+     "/resources",
+     "copyright.txt",
 ]
 
 [tool.hatch.build.targets.wheel]

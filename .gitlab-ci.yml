@@ -120,9 +120,9 @@ test-arch:
     - Expand-Archive -Path "$env:Temp\$zipFileName" -DestinationPath .
     - Set-Location ".\pyinstaller-$pyInstallerVersion\bootloader"
     - "# Building the boot loader"
-    - python ./waf all --target-arch=64bit
+    - uv run python ./waf all --target-arch=64bit
     - Set-Location '..'
-    - pip install .
+    - uv pip install .
     - Set-Location '..'
 
 test-macos:
@@ -280,7 +280,7 @@ build-windows:
     - Set-Location $env:PACKAGING_DIRECTORY_NAME
     - "# Creating Windows MSI and Portable"
     - echo -n "$CI_COMMIT_TAG" >! openlp/.version
-    - python builders/windows-builder.py --release $env:CI_COMMIT_TAG --skip-update --config windows/config-gitlab.ini --branch $env:CI_PROJECT_DIR --portable
+    - uv run python builders/windows-builder.py --release $env:CI_COMMIT_TAG --skip-update --config windows/config-gitlab.ini --branch $env:CI_PROJECT_DIR --portable
   artifacts:
     name: $CI_COMMIT_REF_SLUG
     paths:
@@ -293,7 +293,7 @@ build-macos:
   stage: build
   tags:
     - saas-macos-medium-m1
-  image: macos-14-xcode-15
+  image: macos-15-xcode-16
   variables:
     # Set environment variable QT_QPA_PLATFORM to offscreen to avoid UI troubles
     QT_QPA_PLATFORM: "offscreen"
