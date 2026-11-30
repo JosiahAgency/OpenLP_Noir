@@ -164,6 +164,7 @@ if is_win():
             for i in itertools.count():
                 yield winreg.EnumKey(k, i)
 
+
     def _wingreg_subvalues(path):
         """
         Helper function to loop through windows registry subvalues
@@ -536,6 +537,9 @@ class Settings(QtCore.QSettings):
         "songs/preview_pre_chorus": True,  # Show pre-chorus in preview
         "songs/preview_ending": True,  # Show ending in preview
         "songs/preview_other": True,  # Show "other" strophes in preview
+        "songs/preview_opacity": 50,  # Opacity (%) of the preview line
+        "songs/preview_font_size": 70,  # Font size (%) of the preview line
+        "songs/preview_style_html": '<span style="opacity: 0.50; font-size: 70%;">',
         "songusage/status": PluginStatus.Inactive,
         "songusage/db type": "sqlite",
         "songusage/db username": "",

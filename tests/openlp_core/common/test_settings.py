@@ -21,21 +21,20 @@
 """
 Package to test the openlp.core.lib.settings package.
 """
-import pytest
 import shutil
 import tempfile
 from pathlib import Path
 from unittest.mock import call, patch
 
+import pytest
 from PySide6 import QtCore
 
 from openlp.core.common import settings as modsettings
+from openlp.core.common.enum import PluginStatus
 from openlp.core.common.platform import is_macosx
 from openlp.core.common.settings import Settings, media_players_conv, upgrade_dark_theme_to_ui_theme, \
     check_for_variant_migration
-from openlp.core.common.enum import PluginStatus
 from openlp.core.ui.style import UiThemes
-
 from tests.utils.constants import RESOURCE_PATH
 
 
@@ -174,7 +173,6 @@ def test_extend_default_settings():
     # GIVEN: A patched __default_settings__ dictionary
     with patch.dict(Settings.__default_settings__,
                     {'test/setting 1': 1, 'test/setting 2': 2, 'test/setting 3': 3}, True):
-
         # WHEN: Calling extend_default_settings
         Settings.extend_default_settings({'test/setting 3': 4, 'test/extended 1': 1, 'test/extended 2': 2})
 
@@ -370,7 +368,6 @@ def test_settings_pyqt5_pyside6_migration_ini():
         # THEN: The migration of Variant based entries should be converted correctly (mostly enums)
         value = settings.value('custom/status')
         assert value == PluginStatus.Active
-
 
 @pytest.mark.skipif(not is_macosx(), reason='This test only works on macOs')
 def test_settings_pyqt5_pyside6_migration_plist():
