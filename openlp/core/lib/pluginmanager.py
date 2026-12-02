@@ -74,6 +74,9 @@ class PluginManager(RegistryBase, LogMixin, RegistryProperties):
                 self.log_exception(f'Failed to import plugin module {module_name}')
         glob_pattern = os.path.join('plugins', '*', '[!.]*plugin.py')
         extension_loader(
+            AppLocation.get_directory(AppLocation.AppDir), glob_pattern
+        )
+        extension_loader(
             AppLocation.get_directory(AppLocation.DataDir), glob_pattern, community=True
         )
         plugin_classes = Plugin.__subclasses__()

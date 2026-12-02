@@ -324,7 +324,7 @@ def set_case_insensitive_completer(cache, widget):
     :param cache: The list of items to use as suggestions.
     :param widget: A widget to set the completer (QComboBox or QLineEdit instance)
     """
-    completer = QtWidgets.QCompleter(cache)
+    completer = QtWidgets.QCompleter(cache, widget)
     completer.setCaseSensitivity(QtCore.Qt.CaseSensitivity.CaseInsensitive)
     widget.setCompleter(completer)
 

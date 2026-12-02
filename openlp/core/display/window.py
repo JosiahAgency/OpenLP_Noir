@@ -28,7 +28,7 @@ import os
 import re
 import time
 
-from PySide6 import QtCore, QtWebChannel, QtWidgets
+from PySide6 import QtCore, QtGui, QtWebChannel, QtWidgets
 
 from openlp.core.common.enum import ServiceItemType
 from openlp.core.common.i18n import translate
@@ -519,6 +519,11 @@ class DisplayWindow(QtWidgets.QWidget, RegistryProperties, LogMixin):
             log.debug('set_theme: theme unchanged, not resending to the display')
             return
         self._last_theme_json = exported_theme
+        if theme_copy.background_type == 'transparent':
+            webview_background = QtCore.Qt.GlobalColor.transparent
+        else:
+            webview_background = QtGui.QColor(theme_copy.background_color)
+        self.webview.page().setBackgroundColor(webview_background)
         self.run_in_display('setTheme', raw_parameters=exported_theme, is_sync=is_sync)
 
     def reload_theme(self):

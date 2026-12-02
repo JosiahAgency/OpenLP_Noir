@@ -329,7 +329,7 @@ def test_create_widget_action():
     assert action.objectName() == 'some action'
 
 
-def test_set_case_insensitive_completer():
+def test_set_case_insensitive_completer(qapp):
     """
     Test setting a case insensitive completer on a widget
     """
@@ -344,6 +344,7 @@ def test_set_case_insensitive_completer():
     completer = line_edit.completer()
     assert isinstance(completer, QtWidgets.QCompleter)
     assert completer.caseSensitivity() == QtCore.Qt.CaseInsensitive
+    assert completer.parent() == line_edit
 
 
 def test_multiple_view_mode_list(settings):

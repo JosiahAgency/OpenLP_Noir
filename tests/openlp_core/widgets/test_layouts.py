@@ -90,3 +90,22 @@ def test_set_geometry_ignores_negative_size_rect(settings):
 
     # THEN: the child widget's geometry should NOT have been touched
     mocked_widget.setGeometry.assert_not_called()
+
+
+def test_set_geometry_ignores_size_that_rounds_to_zero(settings):
+    """
+    Test that a positive layout rect is ignored when the aspect-ratio result rounds to zero pixels.
+    """
+    # GIVEN: An AspectRatioLayout with a mocked child widget
+    layout = AspectRatioLayout(aspect_ratio=16.0 / 9.0)
+    mocked_widget = MagicMock()
+    mocked_item = MagicMock()
+    mocked_item.widget.return_value = mocked_widget
+    mocked_item.alignment.return_value = QtCore.Qt.AlignmentFlag.AlignCenter
+    layout.addItem(mocked_item)
+
+    # WHEN: setGeometry() is called with positive space too small for the aspect ratio
+    layout.setGeometry(QtCore.QRect(0, 0, 1, 1))
+
+    # THEN: the child widget should keep its last valid geometry rather than receiving a zero-size geometry
+    mocked_widget.setGeometry.assert_not_called()

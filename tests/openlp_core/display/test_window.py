@@ -28,7 +28,7 @@ from pathlib import Path
 
 from unittest.mock import MagicMock, patch
 
-from PySide6 import QtCore
+from PySide6 import QtCore, QtGui
 
 from openlp.core.common.enum import ServiceItemType
 from openlp.core.common.platform import is_win
@@ -608,6 +608,27 @@ def test_set_theme_is_display_video(display_window_env, mock_settings, mock_geom
 
     # THEN: The final theme should be transparent
     display_window.run_in_display.assert_called_once_with('setTheme', raw_parameters=result_theme, is_sync=False)
+    assert display_window.webview.page().setBackgroundColor.call_args.args[0] == QtCore.Qt.GlobalColor.transparent
+
+
+@pytest.mark.parametrize('background_type', ['solid', 'image'])
+def test_set_theme_uses_opaque_webview_background(display_window_env, mock_settings, mock_geometry, background_type):
+    """
+    Test that non-transparent display themes prevent the desktop from showing through the WebEngine surface
+    """
+    # GIVEN: A display window and a non-transparent theme
+    display_window = DisplayWindow()
+    display_window.is_display = True
+    display_window.run_in_display = MagicMock()
+    theme = Theme()
+    theme.background_type = background_type
+    theme.background_color = '#123456'
+
+    # WHEN: The set theme function is called
+    display_window.set_theme(theme, service_item_type=ServiceItemType.Text)
+
+    # THEN: The WebEngine background should be opaque
+    assert display_window.webview.page().setBackgroundColor.call_args.args[0] == QtGui.QColor('#123456')
 
 
 def test_set_theme_not_display_video(display_window_env, mock_settings, mock_geometry):

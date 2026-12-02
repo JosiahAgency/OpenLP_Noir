@@ -167,7 +167,7 @@ class AspectRatioLayout(QtWidgets.QLayout):
                     y = rect.height() - self.margin - height
                 else:
                     y = self.margin + (available_height - height) / 2
-                widget.setGeometry(int(rect.x() + self.margin), int(rect.y() + y), int(width), int(height))
+                x = self.margin
             else:
                 if self._item.alignment() & QtCore.Qt.AlignmentFlag.AlignLeft:
                     x = self.margin
@@ -175,8 +175,13 @@ class AspectRatioLayout(QtWidgets.QLayout):
                     x = rect.width() - self.margin - width
                 else:
                     x = self.margin + (available_width - width) / 2
-                widget.setGeometry(int(rect.x()) + int(x), int(rect.y() + self.margin), int(width), int(height))
-            self.resize.emit(QtCore.QSize(int(width), int(height)))
+                y = self.margin
+            width = int(width)
+            height = int(height)
+            if width <= 0 or height <= 0:
+                return
+            widget.setGeometry(int(rect.x() + x), int(rect.y() + y), width, height)
+            self.resize.emit(QtCore.QSize(width, height))
 
     def sizeHint(self):
         """

@@ -21,10 +21,13 @@
 """
 Package to test the openlp.core.lib.pluginmanager package.
 """
+import os
+
 import pytest
 from unittest.mock import MagicMock, patch
 
 from openlp.core.state import State
+from openlp.core.common.applocation import AppLocation
 from openlp.core.common.registry import Registry
 from openlp.core.common.settings import Settings
 from openlp.core.lib.plugin import PluginStatus
@@ -60,7 +63,8 @@ def test_bootstrap_initialise(mocked_subclasses, settings, state):
             patch.object(manager, 'hook_import_menu') as mocked_hook_import_menu, \
             patch.object(manager, 'hook_export_menu') as mocked_hook_export_menu, \
             patch.object(manager, 'hook_tools_menu') as mocked_hook_tools_menu, \
-            patch.object(manager, 'initialise_plugins') as mocked_initialise_plugins:
+            patch.object(manager, 'initialise_plugins') as mocked_initialise_plugins, \
+            patch('openlp.core.lib.pluginmanager.extension_loader') as mocked_extension_loader:
         # WHEN: bootstrap_initialise() is called
         manager.bootstrap_initialise()
         manager.bootstrap_post_set_up()
@@ -72,6 +76,14 @@ def test_bootstrap_initialise(mocked_subclasses, settings, state):
     mocked_hook_export_menu.assert_called_with()
     mocked_hook_tools_menu.assert_called_with()
     mocked_initialise_plugins.assert_called_with()
+    mocked_extension_loader.assert_any_call(
+        AppLocation.get_directory(AppLocation.AppDir), os.path.join('plugins', '*', '[!.]*plugin.py')
+    )
+    mocked_extension_loader.assert_any_call(
+        AppLocation.get_directory(AppLocation.DataDir),
+        os.path.join('plugins', '*', '[!.]*plugin.py'),
+        community=True
+    )
 
 
 def test_hook_media_manager_with_disabled_plugin(registry, state):
