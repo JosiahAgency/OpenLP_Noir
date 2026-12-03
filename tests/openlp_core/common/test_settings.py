@@ -369,6 +369,7 @@ def test_settings_pyqt5_pyside6_migration_ini():
         value = settings.value('custom/status')
         assert value == PluginStatus.Active
 
+
 @pytest.mark.skipif(not is_macosx(), reason='This test only works on macOs')
 def test_settings_pyqt5_pyside6_migration_plist():
     """Test that an plist file created by PyQt5 can be read by PySide6"""

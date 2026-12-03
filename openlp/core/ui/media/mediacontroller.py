@@ -762,10 +762,10 @@ class MediaController(QtWidgets.QWidget, RegistryBase, LogMixin, RegistryPropert
         self.log_debug(f"media_unblank is_live:{is_live}")
         if not is_live or self.live_kill_timer.isActive():
             return
+        Registry().execute("live_display_show")
         if not self._is_live_media_loaded():
             self.log_debug('media_unblank ignored: no media loaded for the live item')
             return
-        Registry().execute("live_display_show")
         # Text items (e.g. songs) can trigger unblank events too. If there is no media loaded,
         # avoid media playback/visibility logic that can hide the live display again.
         if self.live_controller.media_play_item.media_type == MediaType.Unused:
