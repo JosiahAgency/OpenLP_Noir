@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds the standalone OpenLP (NCSDA/Noir) Windows package end to end.
+    Builds the standalone OpenLP Noir Windows package end to end.
 
 .DESCRIPTION
     Runs the full packaging pipeline from the repository root:
@@ -8,8 +8,8 @@
       2. Builds the PyInstaller bundle (packaging/OpenLP.spec -> dist/OpenLP/)
       3. Compiles the Inno Setup installer (-> dist/installer/OpenLP-Noir-<version>-setup.exe)
 
-    The application version is read from openlp/.version and passed through to
-    the installer, so the setup filename always matches the built code.
+    The application version is generated from Git by hatch-vcs, written to
+    openlp/.version for the frozen app, and passed through to the installer.
 
 .PARAMETER SkipInstaller
     Stop after the PyInstaller bundle; do not compile the Inno Setup installer.
@@ -46,22 +46,29 @@ function Invoke-Step {
 # --- Preflight -------------------------------------------------------------
 $pythonExe = Join-Path $root 'venv\Scripts\python.exe'
 $pipExe = Join-Path $root 'venv\Scripts\pip.exe'
+$hatchExe = Join-Path $root 'venv\Scripts\hatch.exe'
 $pyinstaller = Join-Path $root 'venv\Scripts\pyinstaller.exe'
 $lrelease = Join-Path $root 'venv\Scripts\pyside6-lrelease.exe'
 $iscc = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'
 $versionFile = Join-Path $root 'openlp\.version'
 $pyprojectFile = Join-Path $root 'pyproject.toml'
 
-foreach ($tool in @($pythonExe, $pipExe, $pyinstaller, $lrelease)) {
+foreach ($tool in @($pythonExe, $pipExe, $hatchExe, $pyinstaller, $lrelease)) {
     if (-not (Test-Path $tool)) {
-        throw "Not found: $tool. Activate/create the venv and 'pip install pyinstaller pyside6'."
+        throw "Not found: $tool. Activate/create the venv and install hatch, pyinstaller, and pyside6."
     }
 }
-if (-not (Test-Path $versionFile)) {
-    throw "Not found: $versionFile. The frozen app reads its version from this file."
+$versionOutput = & $hatchExe version
+if ($LASTEXITCODE -ne 0) {
+    throw "Unable to determine the Git-derived application version using $hatchExe."
 }
-$version = (Get-Content $versionFile -TotalCount 1).Trim()
-Write-Host "Packaging OpenLP NCSDA/Noir version $version" -ForegroundColor Green
+$version = $versionOutput | Where-Object { $_ -match '^\d+\.\d+\.\d+' } | Select-Object -Last 1
+if (-not $version) {
+    throw "Hatch returned no valid application version: $versionOutput"
+}
+$version = $version.Trim()
+[System.IO.File]::WriteAllText($versionFile, $version, [System.Text.UTF8Encoding]::new($false))
+Write-Host "Packaging OpenLP Noir version $version" -ForegroundColor Green
 
 Invoke-Step 'Verifying venv Python and dependency versions' {
     $pyVersion = (& $pythonExe -c "import sys; print('.'.join(map(str, sys.version_info[:3])))").Trim()
@@ -138,8 +145,11 @@ if (-not (Test-Path $iscc)) {
 Invoke-Step 'Compiling Inno Setup installer' {
     & $iscc "/DMyAppVersion=$version" (Join-Path $root 'packaging\installer.iss')
 }
-$setup = Get-ChildItem (Join-Path $root 'dist\installer\*-setup.exe') |
-    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$setupPath = Join-Path $root "dist\installer\OpenLP-Noir-$version-setup.exe"
+if (-not (Test-Path $setupPath)) {
+    throw "Installer compilation completed but the expected output $setupPath is missing."
+}
+$setup = Get-Item $setupPath
 $setupMB = [math]::Round($setup.Length / 1MB)
 Write-Host "Installer: $($setup.FullName) ($setupMB MB)" -ForegroundColor Green
 Write-Host "Total time: $($buildStopwatch.Elapsed.ToString('mm\:ss'))" -ForegroundColor Green

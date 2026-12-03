@@ -82,6 +82,7 @@ def test_sidebar_set_current_index(sidebar):
     assert emitted == [1]
     assert sidebar.currentIndex() == 1
     assert sidebar.header.text() == 'Bibles'
+    assert sidebar.currentWidget().graphicsEffect() is None
     assert sidebar._buttons[1].isChecked() is True
     assert sidebar._buttons[0].isChecked() is False
 

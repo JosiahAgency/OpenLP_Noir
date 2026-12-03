@@ -1,12 +1,9 @@
 ; Inno Setup script for the OpenLP Noir standalone installer.
-; Build the PyInstaller bundle first (see OpenLP.spec), then compile with:
-;   ISCC.exe packaging\installer.iss
-; The setup executable is written to dist\installer\.
+; Build with packaging\build.ps1, which supplies the Git-derived application version.
 
 #define MyAppName "OpenLP Noir"
-; Overridden by build.ps1 via /DMyAppVersion=<openlp/.version>; 3.1.3 is the fallback
 #ifndef MyAppVersion
-  #define MyAppVersion "3.1.3"
+  #error "MyAppVersion must be supplied by packaging\build.ps1"
 #endif
 #define MyAppPublisher "OpenLP Developers"
 #define MyAppURL "https://openlp.org/"
