@@ -32,9 +32,15 @@ lint-javascript:
   rules:
     - if: $CI_COMMIT_TAG == null
 
+.install_libva_drm:
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends libva-drm2
+
 test-pypi:
   stage: test
   image: $IMAGE_BASE/pypi
+  extends: .install_libva_drm
   variables:
     QT_QPA_PLATFORM: offscreen
   script:
@@ -47,6 +53,7 @@ test-pypi:
 test-debian:
   stage: test
   image: $IMAGE_BASE/debian
+  extends: .install_libva_drm
   script:
     - pipx install hatch
     - pipx ensurepath
@@ -68,6 +75,7 @@ test-debian:
 test-ubuntu:
   stage: test
   image: $IMAGE_BASE/ubuntu
+  extends: .install_libva_drm
   script:
     - pipx install hatch
     - pipx ensurepath
