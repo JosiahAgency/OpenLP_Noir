@@ -29,7 +29,6 @@ from openlp.core.common import is_not_image_file
 from openlp.core.common.enum import ServiceItemType
 from openlp.core.common.i18n import UiStrings, translate
 from openlp.core.common.mixins import RegistryProperties
-from openlp.core.common.registry import Registry
 from openlp.core.lib.theme import BackgroundType
 from openlp.core.lib.ui import critical_error_message_box
 from openlp.core.ui.themewizard import Ui_ThemeWizard
@@ -69,7 +68,6 @@ class ThemeForm(QtWidgets.QWizard, Ui_ThemeWizard, RegistryProperties):
         self.can_update_theme = True
         self.temp_background_filename = None
         self.currentIdChanged.connect(self.on_current_id_changed)
-        Registry().register_function('theme_line_count', self.update_lines_text)
         self.main_area_page.font_name_changed.connect(self.calculate_lines)
         self.main_area_page.font_size_changed.connect(self.calculate_lines)
         self.main_area_page.line_spacing_changed.connect(self.calculate_lines)
@@ -131,20 +129,10 @@ class ThemeForm(QtWidgets.QWizard, Ui_ThemeWizard, RegistryProperties):
 
     def calculate_lines(self, *args):
         """
-        Calculate the number of lines on a page by rendering text
+        Schedule a preview refresh after a font setting changes.
         """
-        # Do not trigger on start up
         if self.currentPage() != self.welcome_page:
-            self.update_theme()
-            self.theme_manager.generate_image(self.theme, True)
-
-    def update_lines_text(self, lines):
-        """
-        Updates the lines on a page on the wizard
-        :param lines: then number of lines to be displayed
-        """
-        self.main_line_count_label.setText(
-            translate('OpenLP.ThemeForm', '(approximately %d lines per slide)') % int(lines))
+            self.schedule_preview_update()
 
     def resizeEvent(self, event=None):
         """
@@ -199,12 +187,12 @@ class ThemeForm(QtWidgets.QWizard, Ui_ThemeWizard, RegistryProperties):
         :param page_id: current page number
         """
         # The live preview panel isn't useful on the welcome page (there's nothing to preview yet), so only
-        # show it once the user has moved past it, and refresh it immediately whenever landing on a new page
-        # rather than waiting for the debounce timer or an explicit control change.
+        # show it once the user has moved past it. Schedule the first render rather than doing the relatively
+        # expensive WebEngine work synchronously while the wizard is opening.
         is_welcome_page = self.page(page_id) == self.welcome_page
         self.preview_area.setVisible(not is_welcome_page)
         if not is_welcome_page:
-            self._refresh_live_preview()
+            self.schedule_preview_update()
 
     def schedule_preview_update(self, *args):
         """
@@ -222,11 +210,11 @@ class ThemeForm(QtWidgets.QWizard, Ui_ThemeWizard, RegistryProperties):
         """
         if self._is_refreshing_preview or self.currentPage() == self.welcome_page:
             return
+        self.preview_update_timer.stop()
         self._is_refreshing_preview = True
         try:
             self.update_theme()
             self.resizeEvent()
-            self.preview_box.clear_slides()
             self.preview_box.show()
             self.preview_box.generate_preview(self.theme, False, False)
         finally:
@@ -491,6 +479,12 @@ class ThemeForm(QtWidgets.QWizard, Ui_ThemeWizard, RegistryProperties):
                 translate('OpenLP.ThemeWizard', 'Theme Name Invalid'),
                 translate('OpenLP.ThemeWizard', 'Invalid theme name. Please enter one.'))
             return
+        if not self.edit_mode and not self.theme_manager.check_if_theme_exists(self.theme.theme_name):
+            return
+        # The live preview is debounced, so Finish can be clicked before its timer fires. Commit the current
+        # controls to the theme now, and cancel any queued refresh so it cannot run after the dialog closes.
+        self.preview_update_timer.stop()
+        self.update_theme()
         destination_path = None
         if self.theme.background_type == BackgroundType.to_string(BackgroundType.Image) or \
                 self.theme.background_type == BackgroundType.to_string(BackgroundType.Video):
@@ -498,8 +492,6 @@ class ThemeForm(QtWidgets.QWizard, Ui_ThemeWizard, RegistryProperties):
             destination_path = self.path / self.theme.theme_name / file_name
         if self.theme.background_type == BackgroundType.to_string(BackgroundType.Stream):
             destination_path = self.theme.background_source
-        if not self.edit_mode and not self.theme_manager.check_if_theme_exists(self.theme.theme_name):
-            return
         # Set the theme background to the cache location
         self.theme.background_filename = destination_path
         self.theme_manager.save_theme(self.theme)
@@ -510,5 +502,11 @@ class ThemeForm(QtWidgets.QWizard, Ui_ThemeWizard, RegistryProperties):
         # not-yet-flushed frame; generate_preview() re-applies the theme and waits for it to settle
         # before handing back a screenshot, which is far more likely to match what's actually on screen.
         preview_pixmap = self.preview_box.generate_preview(self.theme, False, True)
+        if preview_pixmap is None:
+            critical_error_message_box(
+                title=translate('OpenLP.ThemeForm', 'Theme Preview Failed'),
+                message=translate('OpenLP.ThemeForm', 'The theme preview could not be rendered. Please try again.'),
+                parent=self)
+            return
         self.theme_manager.save_preview(self.theme.theme_name, preview_pixmap)
         return QtWidgets.QDialog.accept(self)

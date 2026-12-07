@@ -97,7 +97,7 @@ NOIR_LINE_SOFT = '#2E3542'
 NOIR_TEXT_HI = '#E8EBF0'
 NOIR_TEXT_BODY = '#C7CDD8'
 NOIR_TEXT_MID = '#9AA3B2'
-NOIR_TEXT_LOW = '#5C6675'
+NOIR_TEXT_LOW = '#778293'
 NOIR_CUE = '#4D9FFF'
 NOIR_CUE_HOVER = '#71B4FF'
 NOIR_CUE_DIM = 'rgba(77, 159, 255, 0.14)'
@@ -156,24 +156,24 @@ NOIR_FONT_FAMILIES = ['Lato', 'Segoe UI Variable Text', 'Segoe UI', 'Inter', 'Ro
 # Type scale. Body is the application font set in set_noir_palette(); the
 # named steps below are interpolated into NOIR_STYLESHEET so every panel
 # label, section header and title stays on the same four-step scale.
-NOIR_TYPE_BODY_PT = 10.0
-NOIR_TYPE_CAPTION = '8pt'
-NOIR_TYPE_SECTION = '11pt'
+NOIR_TYPE_BODY_PT = 10.5
+NOIR_TYPE_CAPTION = '9pt'
+NOIR_TYPE_SECTION = '12pt'
 
 NOIR_STYLESHEET = """
 /* ------------------------------ Window chrome ------------------------------ */
 QMainWindow::separator {{
     border: none;
     background: {ink1};
-    width: 3px;
-    height: 3px;
+    width: 5px;
+    height: 5px;
 }}
 
 QDockWidget::title {{
     background: {ink1};
     border: none;
     border-bottom: 1px solid {line};
-    padding: 6px 12px 5px 12px;
+    padding: 8px 12px 7px 12px;
     color: {text_mid};
     font-size: {type_caption};
     font-weight: 600;
@@ -182,13 +182,13 @@ QDockWidget::title {{
 QMenuBar {{
     background: {ink1};
     border-bottom: 1px solid {line};
-    padding: 1px 4px;
+    padding: 2px 6px;
 }}
 
 QMenuBar::item {{
     background: transparent;
     color: {text_mid};
-    padding: 5px 10px;
+    padding: 6px 11px;
     border-radius: 6px;
 }}
 
@@ -212,7 +212,7 @@ QMenu {{
 QMenu::item {{
     background: transparent;
     color: {text_body};
-    padding: 6px 26px 6px 10px;
+    padding: 8px 28px 8px 12px;
     border-radius: 5px;
 }}
 
@@ -251,6 +251,8 @@ QStatusBar::item {{
 
 QSplitter::handle {{
     background: transparent;
+    width: 5px;
+    height: 5px;
 }}
 
 QSplitter::handle:hover, QMainWindow::separator:hover {{
@@ -275,8 +277,10 @@ QToolBar::separator {{
 
 QToolBar QToolButton {{
     border: 1px solid transparent;
-    border-radius: 6px;
-    padding: 3px;
+    border-radius: 7px;
+    min-width: 28px;
+    min-height: 28px;
+    padding: 4px;
     background: transparent;
     color: {text_body};
 }}
@@ -299,13 +303,42 @@ QToolBar QToolButton:checked {{
     border: 1px solid {cue_line};
 }}
 
+QToolButton {{
+    background: transparent;
+    color: {text_body};
+    border: 1px solid transparent;
+    border-radius: 7px;
+    min-width: 28px;
+    min-height: 28px;
+    padding: 4px;
+}}
+
+QToolButton:hover {{
+    background: {ink3};
+    color: {text_hi};
+}}
+
+QToolButton:pressed {{
+    background: {ink2};
+}}
+
+QToolButton:checked {{
+    background: {cue_dim};
+    border-color: {cue_line};
+}}
+
+QToolButton:disabled {{
+    color: {text_low};
+}}
+
 /* --------------------------------- Buttons --------------------------------- */
 QPushButton {{
     background: {ink3};
     color: {text_hi};
     border: 1px solid {line_soft};
-    border-radius: 6px;
-    padding: 5px 14px;
+    border-radius: 7px;
+    min-height: 28px;
+    padding: 6px 15px;
 }}
 
 QPushButton:hover {{
@@ -355,8 +388,9 @@ QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QDateEdit,
 QTimeEdit, QDateTimeEdit, QKeySequenceEdit, QFontComboBox, QComboBox {{
     background: {ink3};
     border: 1px solid {line_soft};
-    border-radius: 6px;
-    padding: 4px 8px;
+    border-radius: 7px;
+    min-height: 24px;
+    padding: 5px 9px;
     selection-background-color: {cue};
     selection-color: {ink0};
 }}
@@ -375,7 +409,7 @@ QDoubleSpinBox:disabled, QComboBox:disabled {{
 }}
 
 QComboBox {{
-    padding-right: 26px;
+    padding-right: 28px;
 }}
 
 QComboBox::drop-down {{

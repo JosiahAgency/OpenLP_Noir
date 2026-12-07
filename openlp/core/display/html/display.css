@@ -148,6 +148,10 @@
   80% { transform: translateX(5px); }
 }
 
+:root {
+  color-scheme: only light;
+}
+
 body {
   background: transparent;
   color: rgb(255, 255, 255) !important;

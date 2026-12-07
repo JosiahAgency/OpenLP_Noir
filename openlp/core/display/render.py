@@ -594,19 +594,26 @@ class ThemePreviewRenderer(DisplayWindow, LogMixin):
             footer_html = 'Dummy footer text'
         return footer_html
 
-    def generate_preview(self, theme_data, force_page=False, generate_screenshot=True):
+    def generate_preview(self, theme_data, force_page=False, generate_screenshot=True, calculate_lines=False):
         """
         Generate a preview of a theme.
 
         :param theme_data:  The theme to generated a preview for.
         :param force_page: Flag to tell message lines per page need to be generated.
         :param generate_screenshot: Do I need to generate a screen shot?
+        :param calculate_lines: Also calculate the line count while generating a preview.
         :rtype: QtGui.QPixmap
         """
-        # save value for use in format_slide
-        self.force_page = force_page
-        if not self.force_page:
-            self.set_theme(theme_data, is_sync=True, service_item_type=ServiceItemType.Text)
+        self.set_theme(theme_data, is_sync=True, service_item_type=ServiceItemType.Text)
+        try:
+            if force_page:
+                self.force_page = True
+                self.format_slide(VERSE_FOR_LINE_COUNT, None)
+                return None
+            if calculate_lines:
+                self.force_page = True
+                self.format_slide(VERSE_FOR_LINE_COUNT, None)
+            self.force_page = False
             slides = self.format_slide(VERSE, None)
             verses = dict()
             verses['title'] = TITLE
@@ -614,12 +621,12 @@ class ThemePreviewRenderer(DisplayWindow, LogMixin):
             verses['verse'] = 'V1'
             verses['footer'] = self.generate_footer()
             self.load_verses([verses], is_sync=True)
-            # Wait for a second
-            wait_for(lambda: False, timeout=1)
-            self.force_page = False
             if generate_screenshot:
                 return self.save_screenshot()
-        self.force_page = False
+            if not self.wait_for_render():
+                return None
+        finally:
+            self.force_page = False
         return None
 
     def format_slide(self, text, item):
@@ -919,18 +926,24 @@ class ThemePreviewRenderer(DisplayWindow, LogMixin):
         """
         Save a screenshot, either returning it or saving it to file. Do some extra work to actually get a picture.
         """
+        was_visible = self.isVisible()
         self.setVisible(True)
-        QtWidgets.QApplication.instance().processEvents()
-        wait_for(lambda: False, timeout=1)
-        pixmap = self.grab()
-        self.setVisible(False)
-        pixmap = QtGui.QPixmap(self.webview.size())
-        self.webview.render(pixmap)
-        if fname:
-            ext = os.path.splitext(fname)[-1][1:]
-            pixmap.save(fname, ext)
-        else:
-            return pixmap
+        try:
+            QtWidgets.QApplication.instance().processEvents()
+            if not self.wait_for_render():
+                return None
+            pixmap = QtGui.QPixmap(self.webview.size())
+            pixmap.fill(self.webview.page().backgroundColor())
+            self.webview.render(pixmap)
+            if fname:
+                ext = os.path.splitext(fname)[-1][1:]
+                if not pixmap.save(fname, ext):
+                    log.error('Failed to save theme preview screenshot to %s', fname)
+                    return None
+            else:
+                return pixmap
+        finally:
+            self.setVisible(was_visible)
 
 
 class Renderer(RegistryBase, ThemePreviewRenderer):

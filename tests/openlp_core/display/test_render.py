@@ -21,10 +21,12 @@
 """
 Test the :mod:`~openlp.core.display.render` package.
 """
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
+
+from PySide6 import QtCore, QtGui
 
 from openlp.core.display.render import compare_chord_lyric_width, find_formatting_tags, remove_tags, render_chords, \
-    render_chords_for_printing, render_tags, ThemePreviewRenderer
+    render_chords_for_printing, render_tags, ThemePreviewRenderer, VERSE, VERSE_FOR_LINE_COUNT
 from openlp.core.lib.formattingtags import FormattingTags
 from openlp.core.lib.serviceitem import ItemCapabilities
 
@@ -299,8 +301,7 @@ def test_format_slide_word_split_capability(settings):
     assert ' '.join(formatted_slides).split() == paragraph.split(), 'No words should be lost or duplicated'
 
 
-@patch('openlp.core.display.render.wait_for')
-def test_generate_preview_uses_safe_screenshot(mocked_wait_for, settings):
+def test_generate_preview_uses_safe_screenshot(settings):
     """
     Test that generate_preview() uses the renderer screenshot path.
     """
@@ -313,6 +314,7 @@ def test_generate_preview_uses_safe_screenshot(mocked_wait_for, settings):
     preview_renderer.generate_footer = MagicMock(return_value='footer')
     preview_renderer.load_verses = MagicMock()
     preview_renderer.save_screenshot = MagicMock(return_value='screenshot')
+    preview_renderer.wait_for_render = MagicMock(return_value=True)
     preview_renderer.force_page = False
 
     # WHEN: generate_preview() is called with screenshots enabled
@@ -323,8 +325,7 @@ def test_generate_preview_uses_safe_screenshot(mocked_wait_for, settings):
     preview_renderer.save_screenshot.assert_called_once_with()
 
 
-@patch('openlp.core.display.render.wait_for')
-def test_generate_preview_without_screenshot_returns_none(mocked_wait_for, settings):
+def test_generate_preview_without_screenshot_returns_none(settings):
     """
     Test that generate_preview() returns None when screenshots are disabled.
     """
@@ -337,6 +338,7 @@ def test_generate_preview_without_screenshot_returns_none(mocked_wait_for, setti
     preview_renderer.generate_footer = MagicMock(return_value='footer')
     preview_renderer.load_verses = MagicMock()
     preview_renderer.save_screenshot = MagicMock()
+    preview_renderer.wait_for_render = MagicMock(return_value=True)
     preview_renderer.force_page = False
 
     # WHEN: generate_preview() is called with screenshots disabled
@@ -345,3 +347,79 @@ def test_generate_preview_without_screenshot_returns_none(mocked_wait_for, setti
     # THEN: no screenshot is taken and None is returned
     assert result is None
     preview_renderer.save_screenshot.assert_not_called()
+    preview_renderer.wait_for_render.assert_called_once_with()
+
+
+def test_generate_preview_calculates_lines_before_rendering(settings):
+    """
+    Test that line counting renders the measurement text and still loads the normal preview.
+    """
+    with patch('openlp.core.display.render.ThemePreviewRenderer.__init__') as init_fn:
+        init_fn.return_value = None
+        preview_renderer = ThemePreviewRenderer()
+    preview_renderer.set_theme = MagicMock()
+    preview_renderer.format_slide = MagicMock(side_effect=[['measurement'], ['slide one']])
+    preview_renderer.generate_footer = MagicMock(return_value='footer')
+    preview_renderer.load_verses = MagicMock()
+    preview_renderer.wait_for_render = MagicMock(return_value=True)
+    preview_renderer.force_page = False
+
+    preview_renderer.generate_preview(MagicMock(), generate_screenshot=False, calculate_lines=True)
+
+    assert preview_renderer.format_slide.call_args_list == [
+        call(VERSE_FOR_LINE_COUNT, None),
+        call(VERSE, None)
+    ]
+    preview_renderer.load_verses.assert_called_once()
+    assert preview_renderer.force_page is False
+
+
+def test_generate_preview_force_page_only_calculates_lines(settings):
+    """
+    Test that force_page preserves its line-count-only behavior.
+    """
+    with patch('openlp.core.display.render.ThemePreviewRenderer.__init__') as init_fn:
+        init_fn.return_value = None
+        preview_renderer = ThemePreviewRenderer()
+    preview_renderer.set_theme = MagicMock()
+    preview_renderer.format_slide = MagicMock()
+    preview_renderer.load_verses = MagicMock()
+    preview_renderer.save_screenshot = MagicMock()
+    preview_renderer.force_page = False
+
+    result = preview_renderer.generate_preview(MagicMock(), force_page=True)
+
+    assert result is None
+    preview_renderer.format_slide.assert_called_once_with(VERSE_FOR_LINE_COUNT, None)
+    preview_renderer.load_verses.assert_not_called()
+    preview_renderer.save_screenshot.assert_not_called()
+    assert preview_renderer.force_page is False
+
+
+def test_save_screenshot_waits_for_render_before_capturing(settings):
+    """
+    Test that screenshot pixels are captured only after the WebEngine paint-ready signal.
+    """
+    with patch('openlp.core.display.render.ThemePreviewRenderer.__init__') as init_fn:
+        init_fn.return_value = None
+        preview_renderer = ThemePreviewRenderer()
+    events = []
+    preview_renderer.isVisible = MagicMock(return_value=False)
+    preview_renderer.setVisible = MagicMock()
+    preview_renderer.wait_for_render = MagicMock(side_effect=lambda: events.append('ready') or True)
+    preview_renderer.webview = MagicMock()
+    preview_renderer.webview.size.return_value = QtCore.QSize(2, 2)
+    preview_renderer.webview.page().backgroundColor.return_value = QtGui.QColor('#123456')
+
+    def render(pixmap):
+        events.append('capture')
+        pixmap.fill(QtGui.QColor('#abcdef'))
+
+    preview_renderer.webview.render.side_effect = render
+    with patch('openlp.core.display.render.QtWidgets.QApplication.instance') as app_instance:
+        app_instance.return_value.processEvents = MagicMock()
+        pixmap = preview_renderer.save_screenshot()
+
+    assert events == ['ready', 'capture']
+    assert pixmap.toImage().pixelColor(0, 0) == QtGui.QColor('#abcdef')
+    preview_renderer.setVisible.assert_has_calls([call(True), call(False)])

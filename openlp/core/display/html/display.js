@@ -1338,6 +1338,22 @@ var Display = {
       Display._theme = theme;
     }
   },
+  waitForPaint: function () {
+    var fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
+    var backgroundReady = Promise.resolve();
+    if (Display._theme && Display._theme.background_type === BackgroundType.Image &&
+        Display._theme.background_filename) {
+      backgroundReady = new Promise((resolve) => {
+        var image = new Image();
+        image.onload = resolve;
+        image.onerror = resolve;
+        image.src = Display._getFileUrl(Display._theme.background_filename);
+      });
+    }
+    return Promise.all([fontsReady, backgroundReady]).then(() => new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)));
+    }));
+  },
   /**
    * Set background image, replaced when theme is updated/applied
    * @param image_path Image path
@@ -1424,6 +1440,14 @@ var Display = {
       slides[i].setAttribute("data-transition-speed", new_transition_speed);
     }
     // Set the background
+    var supportsColor = (color) => window.CSS && CSS.supports("color", color);
+    var backgroundFallback = Display._theme.background_color;
+    if (!supportsColor(backgroundFallback)) {
+      backgroundFallback = Display._theme.background_border_color;
+    }
+    if (!supportsColor(backgroundFallback)) {
+      backgroundFallback = "#000000";
+    }
     var backgroundContent = "";
     var backgroundHtml = "";
     switch (Display._theme.background_type) {
@@ -1431,48 +1455,51 @@ var Display = {
         backgroundContent = "transparent";
         break;
       case BackgroundType.Solid:
-        backgroundContent = Display._theme.background_color;
+        backgroundContent = supportsColor(Display._theme.background_color) ?
+          Display._theme.background_color : backgroundFallback;
         break;
       case BackgroundType.Gradient:
+        var gradientStart = supportsColor(Display._theme.background_start_color) ?
+          Display._theme.background_start_color : backgroundFallback;
+        var gradientEnd = supportsColor(Display._theme.background_end_color) ?
+          Display._theme.background_end_color : gradientStart;
         switch (Display._theme.background_direction) {
           case GradientType.Horizontal:
             backgroundContent = _buildLinearGradient("to right",
-                                                                 Display._theme.background_start_color,
-                                                                 Display._theme.background_end_color);
+                                                                 gradientStart, gradientEnd);
             break;
           case GradientType.Vertical:
             backgroundContent = _buildLinearGradient("to bottom",
-                                                                 Display._theme.background_start_color,
-                                                                 Display._theme.background_end_color);
+                                                                 gradientStart, gradientEnd);
             break;
           case GradientType.LeftTop:
             backgroundContent = _buildLinearGradient("to right bottom",
-                                                                 Display._theme.background_start_color,
-                                                                 Display._theme.background_end_color);
+                                                                 gradientStart, gradientEnd);
             break;
           case GradientType.LeftBottom:
             backgroundContent = _buildLinearGradient("to top right",
-                                                                 Display._theme.background_start_color,
-                                                                 Display._theme.background_end_color);
+                                                                 gradientStart, gradientEnd);
             break;
           case GradientType.Circular:
-            backgroundContent = _buildRadialGradient(window.innerWidth / 2, Display._theme.background_start_color,
-                                                                 Display._theme.background_end_color);
+            backgroundContent = _buildRadialGradient(window.innerWidth / 2, gradientStart,
+                                                                 gradientEnd);
             break;
           default:
-            backgroundContent = "#000";
+            backgroundContent = backgroundFallback;
         }
         break;
       case BackgroundType.Image:
-        backgroundContent = "url('" + Display._getFileUrl(Display._theme.background_filename) + "')";
+        backgroundContent = Display._theme.background_filename ?
+          "url('" + Display._getFileUrl(Display._theme.background_filename) + "')" : backgroundFallback;
         break;
       case BackgroundType.Video:
         // never actually used since background type is overridden from video to transparent in window.py
-        backgroundContent = Display._theme.background_border_color;
+        backgroundContent = supportsColor(Display._theme.background_border_color) ?
+          Display._theme.background_border_color : backgroundFallback;
         backgroundHtml = "<video loop autoplay muted><source src='" + Display._getFileUrl(Display._theme.background_filename) + "'></video>";
         break;
       default:
-        backgroundContent = "#000";
+        backgroundContent = backgroundFallback;
     }
     targetElement.style.cssText = "";
     targetElement.setAttribute("data-background", backgroundContent);

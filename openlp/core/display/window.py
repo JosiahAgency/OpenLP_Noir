@@ -391,6 +391,25 @@ class DisplayWindow(QtWidgets.QWidget, RegistryProperties, LogMixin):
                                                 raw_parameters=raw_parameters),
                                         is_sync)
 
+    def wait_for_render(self, timeout=5):
+        """
+        Wait until the browser has loaded fonts and painted the current display content.
+        """
+        event_name = self.display_watcher.get_unique_event_name()
+        is_ready = False
+
+        def on_painted(_event_data=None):
+            nonlocal is_ready
+            is_ready = True
+
+        self.display_watcher.register_event_listener(event_name, on_painted)
+        try:
+            self.run_in_display('waitForPaint', return_event_name=event_name)
+            return wait_for(lambda: is_ready, error_message='Timed out waiting for the display to paint',
+                            timeout=timeout)
+        finally:
+            self.display_watcher.unregister_event_listener(event_name)
+
     def _run_javascript(self, script, is_sync=False):
         """
         Run some Javascript in the WebView
@@ -522,7 +541,21 @@ class DisplayWindow(QtWidgets.QWidget, RegistryProperties, LogMixin):
         if theme_copy.background_type == 'transparent':
             webview_background = QtCore.Qt.GlobalColor.transparent
         else:
-            webview_background = QtGui.QColor(theme_copy.background_color)
+            background_type = theme_copy.background_type
+            if background_type == 'gradient':
+                background_color = theme_copy.background_start_color
+            elif background_type in ('image', 'video', 'stream'):
+                background_color = theme_copy.background_border_color
+            else:
+                background_color = theme_copy.background_color
+            webview_background = QtGui.QColor(background_color)
+            if not webview_background.isValid():
+                log.warning('Invalid %s background color %r; trying theme fallback colors',
+                            background_type, background_color)
+                for fallback_color in (theme_copy.background_color, theme_copy.background_border_color, '#000000'):
+                    webview_background = QtGui.QColor(fallback_color)
+                    if webview_background.isValid():
+                        break
         self.webview.page().setBackgroundColor(webview_background)
         self.run_in_display('setTheme', raw_parameters=exported_theme, is_sync=is_sync)
 

@@ -173,33 +173,14 @@ def test_calculate_lines(mocked_setup, settings):
     theme_form.theme = None
     theme_form.welcome_page = None
     theme_form.currentPage = MagicMock()
-    theme_form.update_theme = MagicMock()
-    mocked_theme_manager = MagicMock()
-    Registry().register('theme_manager', mocked_theme_manager)
+    theme_form.schedule_preview_update = MagicMock()
 
     # WHEN: calculate_lines() is called
     theme_form.calculate_lines()
 
     # THEN: The mocks should have been called correctly
     theme_form.currentPage.assert_called_once()
-    theme_form.update_theme.assert_called_once()
-    mocked_theme_manager.generate_image.assert_called_once_with(None, True)
-
-
-@patch('openlp.core.ui.themeform.ThemeForm._setup')
-def test_update_lines_text(mocked_setup, settings):
-    """
-    Test the update_lines_text() method
-    """
-    # GIVEN: A ThemeForm instance with some mocked methods
-    theme_form = ThemeForm(None)
-    theme_form.main_line_count_label = MagicMock()
-
-    # WHEN: calculate_lines() is called
-    theme_form.update_lines_text(10)
-
-    # THEN: The mocks should have been called correctly
-    theme_form.main_line_count_label.setText.assert_called_once_with('(approximately 10 lines per slide)')
+    theme_form.schedule_preview_update.assert_called_once()
 
 
 @patch('openlp.core.ui.themeform.QtWidgets.QWizard.resizeEvent')
@@ -306,8 +287,7 @@ def test_validate_current_page(mocked_setup, settings):
 @patch('openlp.core.ui.themeform.ThemeForm._setup')
 def test_on_current_id_changed_preview(mocked_setup, settings):
     """
-    Test the on_current_id_changed() method refreshes the live preview immediately when landing on any
-    non-welcome page.
+    Test the on_current_id_changed() method schedules the live preview when landing on any non-welcome page.
     """
     # GIVEN: An instance of ThemeForm with some mocks
     theme_form = ThemeForm(None)
@@ -316,27 +296,18 @@ def test_on_current_id_changed_preview(mocked_setup, settings):
     theme_form.area_position_page = MagicMock()
     theme_form.preview_page = MagicMock()
     theme_form.page = MagicMock(return_value=theme_form.preview_page)
-    theme_form.update_theme = MagicMock()
-    theme_form.preview_box = MagicMock(**{'width.return_value': 300})
+    theme_form.schedule_preview_update = MagicMock()
+    theme_form._refresh_live_preview = MagicMock()
     theme_form.preview_area = MagicMock()
-    theme_form.preview_area_layout = MagicMock()
-    theme_form.resizeEvent = MagicMock()
-    theme_form._is_refreshing_preview = False
     theme_form.currentPage = MagicMock(return_value=theme_form.preview_page)
-    mocked_renderer = MagicMock(**{'width.return_value': 1920, 'height.return_value': 0})
-    Registry().remove('renderer')
-    Registry().register('renderer', mocked_renderer)
 
     # WHEN: on_current_id_changed() is called for any page other than the welcome page
     theme_form.on_current_id_changed(1)
 
-    # THEN: The preview panel should be shown, and the live preview should have been refreshed immediately
+    # THEN: The preview panel should be shown, and rendering is deferred until the debounce timer fires
     theme_form.preview_area.setVisible.assert_called_once_with(True)
-    theme_form.update_theme.assert_called_once()
-    theme_form.resizeEvent.assert_called_once()
-    theme_form.preview_box.clear_slides.assert_called_once()
-    theme_form.preview_box.show.assert_called_once()
-    theme_form.preview_box.generate_preview.assert_called_once_with('my fake theme', False, False)
+    theme_form.schedule_preview_update.assert_called_once()
+    theme_form._refresh_live_preview.assert_not_called()
 
 
 @patch('openlp.core.ui.themeform.ThemeForm._setup')
@@ -790,6 +761,8 @@ def test_accept_strips_theme_name(mocked_setup, settings):
     theme_form.theme_name_edit = MagicMock(**{'text.return_value': '  My Theme  '})
     theme_form.path = Path('/tmp/themes')
     theme_form.preview_box = MagicMock(**{'generate_preview.return_value': MagicMock()})
+    theme_form.preview_update_timer = MagicMock()
+    theme_form.update_theme = MagicMock()
     mocked_theme_manager = MagicMock()
     mocked_theme_manager.check_if_theme_exists.return_value = True
     Registry().register('theme_manager', mocked_theme_manager)
@@ -801,6 +774,8 @@ def test_accept_strips_theme_name(mocked_setup, settings):
 
     # THEN: Name should be stripped before saving
     assert theme_form.theme.theme_name == 'My Theme'
+    theme_form.preview_update_timer.stop.assert_called_once()
+    theme_form.update_theme.assert_called_once()
     # AND: The final preview is a freshly-settled render of the finished theme, not a bare grab() of
     # whatever the debounced live preview last happened to display
     theme_form.preview_box.generate_preview.assert_called_once_with(theme_form.theme, False, True)
