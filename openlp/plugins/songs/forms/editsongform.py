@@ -35,14 +35,14 @@ from openlp.core.common.mixins import RegistryProperties
 from openlp.core.common.path import create_paths
 from openlp.core.common.registry import Registry
 from openlp.core.db.manager import DBManager
-from openlp.core.ui import SingleColumnTableWidget
-from openlp.core.ui.icons import UiIcons
 from openlp.core.lib import create_separated_list
 from openlp.core.lib.formattingtags import FormattingTags
 from openlp.core.lib.plugin import PluginStatus
 from openlp.core.lib.ui import create_button, create_button_box, critical_error_message_box, \
     find_and_set_in_combo_box, set_case_insensitive_completer
 from openlp.core.state import State
+from openlp.core.ui import SingleColumnTableWidget
+from openlp.core.ui.icons import UiIcons
 from openlp.core.widgets.comboboxes import create_combo_box
 from openlp.core.widgets.dialogs import FileDialog
 from openlp.plugins.songs.forms.editverseform import EditVerseForm
@@ -52,7 +52,6 @@ from openlp.plugins.songs.lib.db import Author, AuthorType, SongBook, MediaFile,
 from openlp.plugins.songs.lib.mediaitem import MediaManagerItem
 from openlp.plugins.songs.lib.openlyricsxml import SongXML
 from openlp.plugins.songs.lib.ui import SongStrings, show_key_warning
-
 
 log = logging.getLogger(__name__)
 
@@ -304,6 +303,17 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
         self.theme_add_button.setObjectName('theme_add_button')
         self.theme_layout.addWidget(self.theme_add_button)
         self.theme_left_layout.addWidget(self.theme_group_box)
+        self.hymn_number_group_box = QtWidgets.QGroupBox(self.theme_tab)
+        self.hymn_number_group_box.setObjectName('hymn_number_group_box')
+        self.hymn_number_layout = QtWidgets.QHBoxLayout(self.hymn_number_group_box)
+        self.hymn_number_layout.setObjectName('hymn_number_layout')
+        self.hymn_number_label = QtWidgets.QLabel(self.hymn_number_group_box)
+        self.hymn_number_label.setObjectName('hymn_number_label')
+        self.hymn_number_layout.addWidget(self.hymn_number_label)
+        self.hymn_number_edit = QtWidgets.QLineEdit(self.hymn_number_group_box)
+        self.hymn_number_edit.setObjectName('hymn_number_edit')
+        self.hymn_number_layout.addWidget(self.hymn_number_edit)
+        self.theme_left_layout.addWidget(self.hymn_number_group_box)
         self.rights_group_box = QtWidgets.QGroupBox(self.theme_tab)
         self.rights_group_box.setObjectName('rights_group_box')
         self.rights_layout = QtWidgets.QVBoxLayout(self.rights_group_box)
@@ -421,6 +431,8 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
         self.rights_group_box.setTitle(translate('SongsPlugin.EditSongForm', 'Copyright Information'))
         self.copyright_insert_button.setText(SongStrings().CopyrightSymbol)
         self.ccli_label.setText(UiStrings().CCLISongNumberLabel)
+        self.hymn_number_group_box.setTitle(translate('SongsPlugin.EditSongForm', 'Hymn'))
+        self.hymn_number_label.setText(translate('SongsPlugin.EditSongForm', 'Hymn number:'))
         self.flags_group_box.setTitle(translate('SongsPlugin.EditSongForm', 'Flags'))
         self.favourite_checkbox.setText(translate('SongsPlugin.EditSongForm', 'Favourite'))
         self.comments_group_box.setTitle(translate('SongsPlugin.EditSongForm', 'Comments'))
@@ -434,13 +446,14 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
         self.audio_remove_all_button.setText(translate('SongsPlugin.EditSongForm', 'Remove &All'))
         self.not_all_verses_used_warning = \
             translate('SongsPlugin.EditSongForm', '<strong>Warning:</strong> Not all of the verses are in use.')
-        self.no_verse_order_entered_warning =  \
+        self.no_verse_order_entered_warning = \
             translate('SongsPlugin.EditSongForm', '<strong>Warning:</strong> You have not entered a verse order.')
 
     def _load_objects(self, cls, combo: QtWidgets.QComboBox, cache: list):
         """
         Generically load a set of objects into a cache and a combobox.
         """
+
         def get_key(obj):
             """Get the key to sort by"""
             return get_natural_key(obj.name)
@@ -700,6 +713,7 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
         """
         Load the authors from the database into the combobox.
         """
+
         def get_author_key(author):
             """Get the key to sort by"""
             return get_natural_key(author.display_name)
@@ -741,6 +755,7 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
         """
         Load the themes into a combobox.
         """
+
         def get_theme_key(theme):
             """Get the key to sort by"""
             return get_natural_key(theme)
@@ -780,6 +795,7 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
         self.comments_edit.clear()
         self.favourite_checkbox.setChecked(False)
         self.ccli_number_edit.clear()
+        self.hymn_number_edit.clear()
         self.verse_list_widget.clear()
         self.verse_list_widget.setRowCount(0)
         self.authors_list_view.clear()
@@ -823,6 +839,7 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
         self.copyright_edit.setText(self.song.copyright if self.song.copyright else '')
         self.comments_edit.setPlainText(self.song.comments if self.song.comments else '')
         self.ccli_number_edit.setText(self.song.ccli_number if self.song.ccli_number else '')
+        self.hymn_number_edit.setText(self.song.hymn_number if self.song.hymn_number else '')
         # Using this weird if for a bool field until we're 100% sure the database is migrated
         self.favourite_checkbox.setChecked(self.song.is_favourite if self.song.is_favourite else False)
         # lazy xml migration for now
@@ -956,8 +973,8 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
             QtWidgets.QMessageBox.warning(
                 self, UiStrings().NISs,
                 translate('SongsPlugin.EditSongForm', 'You have not selected a valid author. Either select an author '
-                          'from the list, or type in a new author and click the "Add Author to Song" button to add '
-                          'the new author.'))
+                                                      'from the list, or type in a new author and click the "Add Author to Song" button to add '
+                                                      'the new author.'))
 
     def on_authors_list_view_clicked(self):
         """
@@ -1034,8 +1051,8 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
             QtWidgets.QMessageBox.warning(
                 self, UiStrings().NISs,
                 translate('SongsPlugin.EditSongForm', 'You have not selected a valid topic. Either select a topic '
-                          'from the list, or type in a new topic and click the "Add Topic to Song" button to add the '
-                          'new topic.'))
+                                                      'from the list, or type in a new topic and click the "Add Topic to Song" button to add the '
+                                                      'new topic.'))
 
     def on_topic_list_view_clicked(self):
         self.topic_remove_button.setEnabled(True)
@@ -1078,8 +1095,8 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
             QtWidgets.QMessageBox.warning(
                 self, UiStrings().NISs,
                 translate('SongsPlugin.EditSongForm', 'You have not selected a valid Songbook. Either select a '
-                          'Songbook from the list, or type in a new Songbook and click the "Add to Song" '
-                          'button to add the new Songbook.'))
+                                                      'Songbook from the list, or type in a new Songbook and click the "Add to Song" '
+                                                      'button to add the new Songbook.'))
 
     def on_songbook_list_view_clicked(self):
         self.songbook_remove_button.setEnabled(True)
@@ -1395,6 +1412,7 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
             order.append('{tag}{number}'.format(tag=verse_tag, number=verse_num))
         self.song.verse_order = ' '.join(order)
         self.song.ccli_number = self.ccli_number_edit.text()
+        self.song.hymn_number = self.hymn_number_edit.text().strip()
         theme_name = self.theme_combo_box.currentText()
         if theme_name and theme_name != f"<{UiStrings().Default}>":
             self.song.theme_name = theme_name

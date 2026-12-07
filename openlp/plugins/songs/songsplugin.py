@@ -30,14 +30,14 @@ from tempfile import gettempdir
 
 from PySide6 import QtCore, QtWidgets
 
-from openlp.core.state import State
 from openlp.core.common.actions import ActionList
 from openlp.core.common.i18n import UiStrings, translate
 from openlp.core.common.registry import Registry
-from openlp.core.lib import build_icon
 from openlp.core.db.manager import DBManager
+from openlp.core.lib import build_icon
 from openlp.core.lib.plugin import Plugin, StringContent
 from openlp.core.lib.ui import create_action
+from openlp.core.state import State
 from openlp.core.ui.icons import UiIcons
 from openlp.plugins.songs import reporting
 from openlp.plugins.songs.forms.duplicatesongremovalform import DuplicateSongRemovalForm
@@ -49,11 +49,14 @@ from openlp.plugins.songs.lib.importers.openlp import OpenLPSongImport
 from openlp.plugins.songs.lib.mediaitem import SongMediaItem
 from openlp.plugins.songs.lib.songstab import SongsTab
 
-
 log = logging.getLogger(__name__)
 song_footer = {
     'songs/footer template': """\
 ${title}<br/>
+
+%if hymn_number:
+  ${hymn_number}<br/>
+%endif
 
 %if authors_none:
   <%

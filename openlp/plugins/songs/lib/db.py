@@ -117,20 +117,17 @@ from sqlalchemy.sql.expression import func, text
 from sqlalchemy.types import Boolean, DateTime, Integer, Unicode, UnicodeText
 
 from openlp.core.common.i18n import get_natural_key, translate
-from openlp.core.db.types import PathType
 from openlp.core.db.helpers import init_db
+from openlp.core.db.types import PathType
 from openlp.core.lib import create_separated_list
 
-
 Base = declarative_base()
-
 
 songs_topics_table = Table(
     'songs_topics', Base.metadata,
     Column('song_id', Integer, ForeignKey('songs.id'), primary_key=True),
     Column('topic_id', Integer, ForeignKey('topics.id'), primary_key=True)
 )
-
 
 sort_key_cache = {}
 song_detail_cache = {}
@@ -319,6 +316,7 @@ class Song(Base):
     copyright = Column(Unicode(255))
     comments = Column(UnicodeText)
     ccli_number = Column(Unicode(64))
+    hymn_number = Column(Unicode(255))
     theme_name = Column(Unicode(128))
     search_title = Column(Unicode(255), index=True, nullable=False)
     search_lyrics = Column(UnicodeText, nullable=False)

@@ -51,6 +51,7 @@ def test_ui_defaults(form: EditSongForm):
     assert form.verse_delete_button.isEnabled() is False, 'The verse delete button should not be enabled'
     assert form.author_remove_button.isEnabled() is False, 'The author remove button should not be enabled'
     assert form.topic_remove_button.isEnabled() is False, 'The topic remove button should not be enabled'
+    assert form.hymn_number_label.text() == 'Hymn number:'
 
 
 def test_verse_order_no_warning(form: EditSongForm):

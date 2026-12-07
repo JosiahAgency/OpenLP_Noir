@@ -823,6 +823,11 @@ class SongMediaItem(MediaManagerItem):
                 text=AuthorType.get_translated_type(AuthorType.Translation),
                 authors=create_separated_list(authors.translation))
             )
+        hymn_number = getattr(song, 'hymn_number', '')
+        if isinstance(hymn_number, str) and hymn_number:
+            item.raw_footer.append("{text}: {number}".format(
+                text=translate('SongsPlugin.MediaItem', 'Hymn number'),
+                number=hymn_number))
         if song.copyright:
             item.raw_footer.append("{symbol} {song}".format(symbol=SongStrings().CopyrightSymbol,
                                                             song=song.copyright))
@@ -858,6 +863,9 @@ class SongMediaItem(MediaManagerItem):
 
     def _get_mako_vars(self, song, authors, songbooks):
         # Keep this in sync with the list in songstab.py
+        hymn_number = getattr(song, 'hymn_number', '')
+        if not isinstance(hymn_number, str):
+            hymn_number = ''
         return {
             'title': song.title,
             'alternate_title': song.alternate_title,
@@ -875,6 +883,7 @@ class SongMediaItem(MediaManagerItem):
             'authors_music_all': authors.music + authors.words_music,
             'copyright': song.copyright,
             'songbook_entries': songbooks,
+            'hymn_number': hymn_number,
             'ccli_license': self.settings.value('core/ccli number'),
             'ccli_license_label': translate('SongsPlugin.MediaItem', 'CCLI License'),
             'ccli_number': song.ccli_number,

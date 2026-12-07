@@ -41,6 +41,10 @@ __default_settings__ = {
     'songs/footer template': """
 ${title}<br/>
 
+%if hymn_number:
+  ${hymn_number}<br/>
+%endif
+
 %if authors_none:
   <%
     authors = ", ".join(authors_none)
@@ -821,6 +825,32 @@ def test_build_song_footer_base_songbook(media_item: SongMediaItem):
     assert service_item.raw_footer == ['My Song', '© My copyright', 'My songbook #12, Thy songbook #502A']
 
 
+@pytest.mark.parametrize('hymn_number', ('123', ''))
+def test_build_song_footer_hymn_number(media_item: SongMediaItem, hymn_number: str):
+    """Test that a hymn number is optional and available in the footer template."""
+    song = Song()
+    song.title = 'My Song'
+    song.alternate_title = ''
+    song.copyright = ''
+    song.ccli_number = ''
+    song.hymn_number = hymn_number
+    song.authors_songs = []
+    song.songbook_entries = []
+    song.topics = []
+    service_item = ServiceItem(None)
+    authors = media_item._get_music_authors(song)
+    mako_vars = media_item._get_mako_vars(song, authors, [])
+
+    media_item.generate_footer(service_item, song, authors, [], mako_vars)
+
+    if hymn_number:
+        assert hymn_number in service_item.footer_html
+        assert 'Hymn number: 123' in service_item.raw_footer
+    else:
+        assert '123' not in service_item.footer_html
+        assert not any('Hymn number' in footer_line for footer_line in service_item.raw_footer)
+
+
 def test_build_song_footer_copyright_enabled(media_item: SongMediaItem):
     """
     Test building song footer with displaying the copyright symbol
@@ -1007,7 +1037,7 @@ def test_build_song_footer_one_author_show_written_by(media_item: SongMediaItem)
                 'authors_none': ['my author'],
                 'ccli_license_label': 'CCLI License', 'authors_words': [],
                 'ccli_license': '0', 'authors_translation_label': 'Translation',
-                'authors_words_all': [], 'first_slide': False}
+                'authors_words_all': [], 'hymn_number': '', 'first_slide': False}
         MockedRenderer.assert_called_once_with(**args)
         assert author_list == ['my author'], 'The author list should be returned correctly with one author'
 

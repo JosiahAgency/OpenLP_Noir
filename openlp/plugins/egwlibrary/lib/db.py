@@ -140,19 +140,26 @@ FTS_SCHEMA = [
         text, content='paragraph', content_rowid='id', tokenize='unicode61 remove_diacritics 2')
     """,
     """
-    CREATE TRIGGER IF NOT EXISTS paragraph_fts_ai AFTER INSERT ON paragraph BEGIN
+    CREATE TRIGGER IF NOT EXISTS paragraph_fts_ai AFTER INSERT ON paragraph
+    BEGIN
         INSERT INTO paragraph_fts(rowid, text) VALUES (new.id, new.text);
     END
     """,
     """
-    CREATE TRIGGER IF NOT EXISTS paragraph_fts_ad AFTER DELETE ON paragraph BEGIN
+    CREATE TRIGGER IF NOT EXISTS paragraph_fts_ad AFTER
+    DELETE
+    ON paragraph BEGIN
         INSERT INTO paragraph_fts(paragraph_fts, rowid, text) VALUES ('delete', old.id, old.text);
     END
     """,
     """
-    CREATE TRIGGER IF NOT EXISTS paragraph_fts_au AFTER UPDATE ON paragraph BEGIN
-        INSERT INTO paragraph_fts(paragraph_fts, rowid, text) VALUES ('delete', old.id, old.text);
-        INSERT INTO paragraph_fts(rowid, text) VALUES (new.id, new.text);
+    CREATE TRIGGER IF NOT EXISTS paragraph_fts_au AFTER
+    UPDATE ON paragraph BEGIN
+    INSERT
+    INTO paragraph_fts(paragraph_fts, rowid, text)
+    VALUES ('delete', old.id, old.text);
+    INSERT INTO paragraph_fts(rowid, text)
+    VALUES (new.id, new.text);
     END
     """
 ]
@@ -183,6 +190,7 @@ class EGWLibraryManager(DBManager):
     The database manager for the EGW library, providing all the queries the media item
     and the importer need.
     """
+
     def __init__(self, session=None):
         super().__init__('egwlibrary', init_schema, session=session)
         self._has_fts = None

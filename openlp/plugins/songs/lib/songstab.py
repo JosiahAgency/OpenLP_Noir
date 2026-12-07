@@ -21,17 +21,18 @@
 
 from PySide6 import QtCore, QtWidgets
 
-from openlp.core.common.i18n import translate
 from openlp.core.common.enum import SongFirstSlideMode
+from openlp.core.common.i18n import translate
+from openlp.core.lib.formattingtags import FormattingTags
 from openlp.core.lib.settingstab import SettingsTab
 from openlp.plugins.songs.lib.db import AuthorType
-from openlp.core.lib.formattingtags import FormattingTags
 
 
 class SongsTab(SettingsTab):
     """
     SongsTab is the Songs settings tab in the settings dialog.
     """
+
     def setup_ui(self):
         """
         Set up the configuration tab UI.
@@ -318,6 +319,7 @@ class SongsTab(SettingsTab):
             ['authors_music_all', translate('SongsPlugin.SongsTab', 'Authors (Type "Music" & "Words and Music")'),
              False, True],
             ['copyright', translate('SongsPlugin.SongsTab', 'Copyright information'), True, False],
+            ['hymn_number', translate('SongsPlugin.SongsTab', 'Hymn number'), True, False],
             ['songbook_entries', translate('SongsPlugin.SongsTab', 'Songbook Entries'), False, True],
             ['ccli_license', translate('SongsPlugin.SongsTab', 'CCLI License'), True, False],
             ['ccli_license_label', const.format(translate('SongsPlugin.SongsTab', 'CCLI License')), False, False],
@@ -330,7 +332,7 @@ class SongsTab(SettingsTab):
         for placeholder in placeholders:
             placeholder_info += '<tr><td>${{{pl}}}</td><td>{des}{opt}</td></tr>'.format(
                 pl=placeholder[0], des=placeholder[1], opt=('&nbsp;<sup>1</sup>' if placeholder[2] else '') +
-                ('&nbsp;<sup>2</sup>' if placeholder[3] else ''))
+                                                           ('&nbsp;<sup>2</sup>' if placeholder[3] else ''))
         placeholder_info += '</table>'
         placeholder_info += '<p><sup>1</sup> {}<br/>'.format(translate('SongsPlugin.SongsTab', 'can be empty'))
         placeholder_info += '<sup>2</sup> {}</p>'.format(

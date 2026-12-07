@@ -27,10 +27,10 @@ import logging
 from pathlib import Path
 
 from sqlalchemy import Column, ForeignKey, Table
-from sqlalchemy.schema import MetaData
 from sqlalchemy.orm import Session
-from sqlalchemy.types import Boolean, DateTime, Integer, Unicode
+from sqlalchemy.schema import MetaData
 from sqlalchemy.sql.expression import false, func, null, text, select, update
+from sqlalchemy.types import Boolean, DateTime, Integer, Unicode
 
 from openlp.core.common import sha256_file_hash
 from openlp.core.common.applocation import AppLocation
@@ -38,9 +38,8 @@ from openlp.core.common.json import OpenLPJSONEncoder, OpenLPJSONDecoder
 from openlp.core.db.types import PathType
 from openlp.core.db.upgrades import get_upgrade_op
 
-
 log = logging.getLogger(__name__)
-__version__ = 9
+__version__ = 10
 
 
 # TODO: When removing an upgrade path the ftw-data needs updating to the minimum supported version
@@ -234,3 +233,16 @@ def upgrade_9(session: Session, metadata: MetaData):
         op = get_upgrade_op(session)
         op.add_column('songs', Column('is_favourite', Boolean, default=False))
         songs_table.append_column(Column('is_favourite', Boolean, default=False))
+
+
+def upgrade_10(session: Session, metadata: MetaData):
+    """
+    Version 10 upgrade - add an optional hymn number to each song
+    """
+    log.debug('Starting upgrade_10 for adding hymn_number column')
+    metadata.clear()
+    songs_table = Table('songs', metadata, autoload_with=metadata.bind)
+    if 'hymn_number' not in [col.name for col in songs_table.c.values()]:
+        op = get_upgrade_op(session)
+        op.add_column('songs', Column('hymn_number', Unicode(255)))
+        songs_table.append_column(Column('hymn_number', Unicode(255)))
