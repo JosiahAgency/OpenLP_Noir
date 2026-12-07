@@ -972,9 +972,9 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
         else:
             QtWidgets.QMessageBox.warning(
                 self, UiStrings().NISs,
-                translate('SongsPlugin.EditSongForm', 'You have not selected a valid author. Either select an author '
-                                                      'from the list, or type in a new author and click the "Add Author to Song" button to add '
-                                                      'the new author.'))
+                translate('SongsPlugin.EditSongForm', 'You have not selected a valid author. Either select '
+                                                      'an author from the list, or type in a new author and click the "'
+                                                      'Add Author to Song" button to add the new author.'))
 
     def on_authors_list_view_clicked(self):
         """
@@ -1051,7 +1051,8 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
             QtWidgets.QMessageBox.warning(
                 self, UiStrings().NISs,
                 translate('SongsPlugin.EditSongForm', 'You have not selected a valid topic. Either select a topic '
-                                                      'from the list, or type in a new topic and click the "Add Topic to Song" button to add the '
+                                                      'from the list, or type in a new topic and click the '
+                                                      '"Add Topic to Song" button to add the '
                                                       'new topic.'))
 
     def on_topic_list_view_clicked(self):
@@ -1094,9 +1095,10 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
         else:
             QtWidgets.QMessageBox.warning(
                 self, UiStrings().NISs,
-                translate('SongsPlugin.EditSongForm', 'You have not selected a valid Songbook. Either select a '
-                                                      'Songbook from the list, or type in a new Songbook and click the "Add to Song" '
-                                                      'button to add the new Songbook.'))
+                translate('SongsPlugin.EditSongForm', 'You have not selected a valid Songbook. '
+                                                      'Either select a Songbook from the list, or type in a new '
+                                                      'Songbook and click the "Add to Song button to add the new '
+                                                      'Songbook.'))
 
     def on_songbook_list_view_clicked(self):
         self.songbook_remove_button.setEnabled(True)
@@ -1364,8 +1366,8 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
         self.songbooks = []
         self.topics = []
 
-    def reject(self):
         """
+    def reject(self):
         Exit Dialog and do not save
         """
         log.debug('SongEditForm.reject')

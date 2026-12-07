@@ -477,8 +477,8 @@ def test_media_unblank_without_media_does_not_start_playback(mocked_registry_exe
     # WHEN: media_unblank() is called for live
     media_env.media_controller.media_unblank([None, True])
 
-    # THEN: We only request the live display to show, and do not run media playback logic
-    mocked_registry_execute.assert_called_once_with('live_display_show')
+    # THEN: Text items do not trigger media display or playback logic
+    mocked_registry_execute.assert_not_called()
     media_env.media_controller.media_play.assert_not_called()
 
 
