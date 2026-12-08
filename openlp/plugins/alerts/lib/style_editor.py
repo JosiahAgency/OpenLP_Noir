@@ -81,6 +81,18 @@ class StyleEditorWidget(QtCore.QObject):
         zone_layout = QtWidgets.QGridLayout(zone_widget)
         zone_layout.setSpacing(4)
         zone_layout.setContentsMargins(0, 0, 0, 0)
+        zone_widget.setStyleSheet("""
+            QToolButton {
+                background-color: palette(button);
+                border: 1px solid palette(mid);
+                border-radius: 3px;
+                padding: 0;
+            }
+            QToolButton:checked {
+                background-color: palette(highlight);
+                border: 2px solid palette(highlight);
+            }
+        """)
         self.zone_buttons = {}
         self.zone_button_group = QtWidgets.QButtonGroup(zone_widget)
         for row, zone_v in enumerate(ZONES_V):

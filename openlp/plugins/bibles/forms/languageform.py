@@ -25,7 +25,7 @@ Module implementing LanguageForm.
 import logging
 
 from PySide6 import QtCore
-from PySide6.QtWidgets import QDialog
+from PySide6.QtWidgets import QDialog, QDialogButtonBox
 
 from openlp.core.common.i18n import LANGUAGES, translate
 from openlp.core.lib.ui import critical_error_message_box
@@ -50,19 +50,34 @@ class LanguageForm(QDialog, Ui_LanguageDialog):
                                            QtCore.Qt.WindowType.WindowTitleHint |
                                            QtCore.Qt.WindowType.WindowCloseButtonHint)
         self.setup_ui(self)
+        self.button_box.button(QDialogButtonBox.StandardButton.Ok).setDefault(True)
+        self.language_combo_box.installEventFilter(self)
 
     def exec(self, bible_name):
         if bible_name:
             self.bible_label.setText(bible_name)
-        self.language_combo_box.addItem('')
+        self.language_combo_box.clear()
+        self.language_combo_box.addItem(
+            translate('BiblesPlugin.LanguageForm', 'Select a language...'), None)
         for language in LANGUAGES:
             self.language_combo_box.addItem(language.name, language.id)
+        self.language_combo_box.setCurrentIndex(0)
+        self.language_combo_box.setFocus()
         return QDialog.exec(self)
 
     def accept(self):
-        if not self.language_combo_box.currentText():
-            critical_error_message_box(message=translate('BiblesPlugin.LanguageForm', 'You need to choose a language.'))
+        if self.language_combo_box.currentIndex() == 0:
+            critical_error_message_box(
+                message=translate('BiblesPlugin.LanguageForm', 'You need to choose a language.'), parent=self)
             self.language_combo_box.setFocus()
             return False
         else:
             return QDialog.accept(self)
+
+    def eventFilter(self, watched, event):
+        if (watched is self.language_combo_box and event.type() == QtCore.QEvent.Type.KeyPress and
+                event.key() in (QtCore.Qt.Key.Key_Return, QtCore.Qt.Key.Key_Enter) and
+                not self.language_combo_box.view().isVisible()):
+            self.accept()
+            return True
+        return super().eventFilter(watched, event)

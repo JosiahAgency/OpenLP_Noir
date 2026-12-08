@@ -37,6 +37,7 @@ class Ui_LanguageDialog(object):
         self.language_layout.setObjectName('language_layout')
         self.bible_label = QtWidgets.QLabel(language_dialog)
         self.bible_label.setObjectName('bible_label')
+        self.bible_label.setWordWrap(True)
         self.language_layout.addWidget(self.bible_label)
         self.info_label = QtWidgets.QLabel(language_dialog)
         self.info_label.setWordWrap(True)
