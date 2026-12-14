@@ -319,6 +319,9 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
 
     def on_display_clicked(self, is_checked):
         if not is_checked:
+            if any(screen.is_display for screen in self.screens if screen is not self.current_screen):
+                self.current_screen.is_display = False
+                return
             critical_error_message_box(translate('OpenLP.ScreensTab', 'Select a Display'),
                                        translate('OpenLP.ScreensTab', 'You need to select at least one screen to be '
                                                  'used as a display. Select the screen you wish to use as a display, '
@@ -327,8 +330,6 @@ class ScreenSelectionWidget(QtWidgets.QWidget):
             self.use_screen_check_box.setChecked(True)
             self.display_group_box.setChecked(True)
         else:
-            for screen in self.screens:
-                screen.is_display = False
             self.current_screen.is_display = True
 
     def _save_screen(self, screen):

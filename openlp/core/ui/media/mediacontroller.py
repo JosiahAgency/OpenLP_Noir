@@ -795,5 +795,5 @@ class MediaController(QtWidgets.QWidget, RegistryBase, LogMixin, RegistryPropert
         :return correct display window
         """
         if controller.is_live:
-            return controller.display
+            return controller.display.primary_display
         return controller.preview_display

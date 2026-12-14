@@ -564,6 +564,7 @@ class Settings(QtCore.QSettings):
         "themes/theme level": ThemeLevel.Global,
         "themes/item transitions": False,
         "themes/hot reload": False,
+        "themes/use per plugin display themes": False,
         "themes/theme thumbnails rebuilt": False,
         "user interface/is preset layout": False,
         "user interface/live panel": True,

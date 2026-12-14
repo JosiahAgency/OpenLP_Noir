@@ -544,13 +544,14 @@ def test_on_identify_button_clicked():
     instance.timer.start.assert_called_once()
 
 
-def test_on_display_clicked_with_checked():
+def test_on_display_clicked_with_checked(qapp):
     """
-    Test that the on_display_clicked() sets the first screen as display when the checkbx is checked
+    Test that the on_display_clicked() enables another screen as a display
     """
     # GIVEN: A ScreenSelectionWidget and a bunch o' mocks
     instance = ScreenSelectionWidget()
     mocked_screen_1 = MagicMock()
+    mocked_screen_1.is_display = False
     mocked_screen_2 = MagicMock()
     mocked_screen_2.is_display = True
     instance.screens = [mocked_screen_1, mocked_screen_2]
@@ -559,18 +560,19 @@ def test_on_display_clicked_with_checked():
     # WHEN: on_display_clicked() is called when the checkbox is checked
     instance.on_display_clicked(True)
 
-    # THEN: The first screen should be marked as a display
+    # THEN: Both screens should be marked as displays
     assert mocked_screen_1.is_display is True
-    assert mocked_screen_2.is_display is False
+    assert mocked_screen_2.is_display is True
 
 
-def test_on_display_clicked_with_unchecked():
+def test_on_display_clicked_with_unchecked(qapp):
     """
     Test that the on_display_clicked() disallows the checkbox to be unchecked
     """
     # GIVEN: A ScreenSelectionWidget and a bunch o' mocks
     instance = ScreenSelectionWidget()
     mocked_screen_1 = MagicMock()
+    mocked_screen_1.is_display = False
     mocked_screen_2 = MagicMock()
     mocked_screen_2.is_display = True
     instance.screens = [mocked_screen_1, mocked_screen_2]

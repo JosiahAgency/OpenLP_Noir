@@ -34,6 +34,7 @@ from openlp.core.common.mixins import LogMixin, RegistryProperties
 from openlp.core.common.platform import is_wayland_compositor
 from openlp.core.common.registry import Registry, RegistryBase
 from openlp.core.common.utils import wait_for
+from openlp.core.display.group import DisplayGroup
 from openlp.core.display.screens import ScreenList
 from openlp.core.display.window import DisplayWindow
 from openlp.core.lib import ServiceItemAction, image_to_byte
@@ -117,6 +118,7 @@ class SlideController(QtWidgets.QWidget, LogMixin, RegistryProperties):
         self.is_live = False
         self.controller_type = None
         self.displays = []
+        self.display_group = DisplayGroup()
         self.screens = ScreenList()
         self.media_player = None
         self.audio_player = None
@@ -138,6 +140,7 @@ class SlideController(QtWidgets.QWidget, LogMixin, RegistryProperties):
         Registry().register_function('theme_level_changed', self.on_theme_changed)
         Registry().register_function('theme_change_global', self.on_theme_changed)
         Registry().register_function('theme_change_service', self.on_theme_changed)
+        Registry().register_function('theme_display_overrides_changed', self.on_display_theme_overrides_changed)
 
     def setup_displays(self):
         """
@@ -153,7 +156,10 @@ class SlideController(QtWidgets.QWidget, LogMixin, RegistryProperties):
                 display = DisplayWindow(self, screen, start_hidden=will_start_hidden,
                                         after_loaded_callback=self._display_after_loaded_callback,
                                         window_title='Live Screen' if self.is_live else 'Preview Screen')
+                # QWidget already has a screen() method, so keep the OpenLP Screen under a different name
+                display.openlp_screen = screen
                 self.displays.append(display)
+                self.display_group.add_display(display, screen.theme_overrides)
                 self._reset_blank(False)
         if self.display:
             self.__add_actions_to_widget(self.display)
@@ -176,10 +182,17 @@ class SlideController(QtWidgets.QWidget, LogMixin, RegistryProperties):
             display.close()
             del display
         self.displays = []
+        self.display_group = DisplayGroup()
 
     @property
     def display(self):
-        return self.displays[0] if self.displays else None
+        if list(self.display_group) != self.displays:
+            # Rebuild the group from the current displays, keeping the theme overrides of the ones we already had
+            previous_overrides = {id(display): overrides for display, overrides in self.display_group.members}
+            self.display_group = DisplayGroup()
+            for display in self.displays:
+                self.display_group.add_display(display, previous_overrides.get(id(display)))
+        return self.display_group
 
     @property
     def current_hide_mode(self):
@@ -665,7 +678,9 @@ class SlideController(QtWidgets.QWidget, LogMixin, RegistryProperties):
         size = self.screens.current.display_geometry.size()
         if self.is_live and self.displays:
             for display in self.displays:
-                display.resize(size)
+                # Each display takes the size of its own screen, as the screens can differ in resolution/aspect ratio
+                screen = getattr(display, 'openlp_screen', None) or self.screens.current
+                display.resize(screen.display_geometry.size())
         old_preview_width = self.preview_display.size().width()
         scale = old_preview_width / size.width()
         new_preview_size = size * scale
@@ -883,6 +898,12 @@ class SlideController(QtWidgets.QWidget, LogMixin, RegistryProperties):
             slide_num = self.preview_widget.current_slide_number()
             self._process_item(self.service_item, slide_num)
 
+    def on_display_theme_overrides_changed(self):
+        """Reapply the live item after per-display theme selections change."""
+        if self.is_live and self.service_item:
+            slide_num = self.preview_widget.current_slide_number()
+            self._process_item(self.service_item, slide_num)
+
     def reload_theme(self):
         """
         Reload the theme on displays.
@@ -904,8 +925,8 @@ class SlideController(QtWidgets.QWidget, LogMixin, RegistryProperties):
         # Set theme for preview
         self.preview_display.set_theme(theme_data, service_item_type=service_item.service_item_type)
         # Set theme for displays
-        for display in self.displays:
-            display.set_theme(theme_data, service_item_type=service_item.service_item_type)
+        self.display.set_theme(theme_data, service_item_type=service_item.service_item_type,
+                               service_item_name=service_item.name)
 
     def _process_item(self, service_item, slide_no, is_reloading=False):
         """
@@ -1074,10 +1095,9 @@ class SlideController(QtWidgets.QWidget, LogMixin, RegistryProperties):
             # rather than computing a zero scale; set_scale() would reject it anyway,
             # and a follow-up resize with the real size will correct things shortly.
             return
-        display_with = 0
-        for screen in self.screens:
-            if screen.is_display:
-                display_with = screen.display_geometry.width()
+        # The preview mirrors the primary display, the same screen the preview aspect ratio is based on
+        current_screen = self.screens.current
+        display_with = current_screen.display_geometry.width() if current_screen else 0
         if display_with == 0:
             ratio = 0.25
         else:
@@ -1335,8 +1355,8 @@ class SlideController(QtWidgets.QWidget, LogMixin, RegistryProperties):
         self.log_debug('_capture_maindisplay {text}'.format(text=self.screens.current))
         # Wayland needs screenshot fallback even when OpenLP is running on X11/xcb mode.
         fallback_to_windowed = (
-            is_wayland_compositor() or
-            self.settings.value('advanced/prefer windowed screen capture')
+                is_wayland_compositor() or
+                self.settings.value('advanced/prefer windowed screen capture')
         )
         if not fallback_to_windowed:
             # Check if display screen is outside real screen bounds
@@ -1351,10 +1371,10 @@ class SlideController(QtWidgets.QWidget, LogMixin, RegistryProperties):
             display_beyond_vertical = (display_rect.top() + display_rect.height() >
                                        screen_rect.top() + screen_rect.height())
             fallback_to_windowed = (
-                display_above_horizontal
-                or display_above_vertical
-                or display_beyond_horizontal
-                or display_beyond_vertical
+                    display_above_horizontal
+                    or display_above_vertical
+                    or display_beyond_horizontal
+                    or display_beyond_vertical
             )
         if fallback_to_windowed:
             if self.service_item and (self.service_item.is_capable(ItemCapabilities.ProvidesOwnDisplay) or

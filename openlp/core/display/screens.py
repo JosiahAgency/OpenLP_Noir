@@ -22,8 +22,8 @@
 The :mod:`screen` module provides management functionality for a machines'
 displays.
 """
-import logging
 import copy
+import logging
 from functools import cmp_to_key
 
 from PySide6 import QtCore, QtWidgets
@@ -41,7 +41,7 @@ class Screen(object):
     """
 
     def __init__(self, number=None, geometry=None, custom_geometry=None, is_primary=False, is_display=False,
-                 device_pixel_ratio=1.0, raw_screen=None):
+                 device_pixel_ratio=1.0, raw_screen=None, theme_overrides=None, theme_override=None):
         """
         Set up the screen object
 
@@ -56,6 +56,8 @@ class Screen(object):
         :param bool is_display: Whether or not this screen should be used to display lyrics
         :param float device_pixel_ratio: Device pixel ratio of screen
         :param raw_screen: Raw screen (Qt/QScreen) object
+        :param dict theme_overrides: Optional theme names keyed by service item plugin
+        :param str theme_override: Deprecated single-theme setting, kept for settings migration
         """
         self.number = int(number)
         self.geometry = geometry
@@ -64,6 +66,11 @@ class Screen(object):
         self.is_display = is_display
         self.device_pixel_ratio = device_pixel_ratio
         self.raw_screen = raw_screen
+        self.theme_overrides = dict(theme_overrides or {})
+        if theme_override and not self.theme_overrides:
+            self.theme_overrides = {
+                plugin_name: theme_override for plugin_name in ('songs', 'bibles', 'timer', 'egwlibrary')
+            }
 
     def __str__(self):
         """
@@ -139,6 +146,8 @@ class Screen(object):
                 'width': self.custom_geometry.width(),
                 'height': self.custom_geometry.height()
             }
+        if self.theme_overrides:
+            screen_dict['theme_overrides'] = self.theme_overrides
         return screen_dict
 
     def update(self, screen_dict):
@@ -149,6 +158,13 @@ class Screen(object):
         """
         self.is_display = screen_dict.get('is_display', self.is_display)
         self.is_primary = screen_dict.get('is_primary', self.is_primary)
+        if 'theme_overrides' in screen_dict:
+            self.theme_overrides = dict(screen_dict['theme_overrides'])
+        elif screen_dict.get('theme_override') and not self.theme_overrides:
+            self.theme_overrides = {
+                plugin_name: screen_dict['theme_override']
+                for plugin_name in ('songs', 'bibles', 'timer', 'egwlibrary')
+            }
         if 'geometry' in screen_dict:
             try:
                 self.geometry = QtCore.QRect(screen_dict['geometry']['x'], screen_dict['geometry']['y'],
@@ -257,6 +273,19 @@ class ScreenList(metaclass=Singleton):
         screen_list.load_screen_settings()
         return screen_list
 
+    def _has_multiple_displays(self):
+        """
+        Whether more than one screen is currently configured as a display. Used to avoid collapsing a multi-display
+        configuration back to a single display when screens are added, removed or the primary screen changes.
+        """
+        return sum(1 for screen in self.screens if screen.is_display) > 1
+
+    def _has_display_screen(self):
+        """
+        Whether at least one screen is currently configured as a display.
+        """
+        return any(screen.is_display for screen in self.screens)
+
     def find_new_display_screen(self):
         """
         If more than 1 screen, set first non-primary screen to display, otherwise just set the available screen as
@@ -274,9 +303,11 @@ class ScreenList(metaclass=Singleton):
         else:
             self[0].is_display = True
 
-    def load_screen_settings(self):
+    def load_screen_settings(self, notify=True):
         """
         Loads the screen size and the screen number from the settings.
+
+        :param bool notify: Show a warning if the saved screens do not match the available screens
         """
         screen_settings = self.settings.value('core/screens')
         if screen_settings:
@@ -293,15 +324,19 @@ class ScreenList(metaclass=Singleton):
                     if screen_dict['is_display']:
                         need_new_display_screen = True
             if need_new_display_screen:
-                QtWidgets.QMessageBox.warning(None, translate('OpenLP.Screen',
-                                                              'Screen settings and screen setup is not the same'),
-                                              translate('OpenLP.Screen',
-                                                        'There is a mismatch between screens and screen settings. '
-                                                        'OpenLP will try to automatically select a display screen, but '
-                                                        'you should consider updating the screen settings.'),
-                                              QtWidgets.QMessageBox.StandardButton(
-                                                  QtWidgets.QMessageBox.StandardButton.Ok))
-                self.find_new_display_screen()
+                if notify:
+                    QtWidgets.QMessageBox.warning(None, translate('OpenLP.Screen',
+                                                                  'Screen settings and screen setup is not the same'),
+                                                  translate('OpenLP.Screen',
+                                                            'There is a mismatch between screens and screen settings. '
+                                                            'OpenLP will try to automatically select a display screen, '
+                                                            'but you should consider updating the screen settings.'),
+                                                  QtWidgets.QMessageBox.StandardButton(
+                                                      QtWidgets.QMessageBox.StandardButton.Ok))
+                # Only reselect if no display screen survived, so a multi-display setup that lost one screen keeps
+                # the remaining ones
+                if not self._has_display_screen():
+                    self.find_new_display_screen()
         else:
             # if no settings we need to set a display
             self.find_new_display_screen()
@@ -375,7 +410,9 @@ class ScreenList(metaclass=Singleton):
         self.screens.append(Screen(number, changed_screen.geometry(),
                                    is_primary=self.application.primaryScreen() == changed_screen,
                                    device_pixel_ratio=device_pixel_ratio, raw_screen=changed_screen))
-        self.find_new_display_screen()
+        # Keep an existing multi-display configuration as it is
+        if not self._has_multiple_displays():
+            self.find_new_display_screen()
         changed_screen.geometryChanged.connect(lambda geometry: self.screens[-1]
                                                .on_geometry_changed(geometry, changed_screen.devicePixelRatio()))
         ConfigScreenChangedEmitter().emit()
@@ -405,15 +442,18 @@ class ScreenList(metaclass=Singleton):
         if removed_screen_number is None:
             log.warning('Could not match removed screen, refreshing screen list from application state.')
             self.update_screens()
-            self.find_new_display_screen()
+            # update_screens() builds new Screen objects, so restore the saved display/theme settings onto them
+            self.load_screen_settings(notify=False)
+            if not self._has_display_screen():
+                self.find_new_display_screen()
             ConfigScreenChangedEmitter().emit()
             return
 
-        removed_screen_is_display = self.screens[removed_screen_number].is_display
         self.screens.pop(removed_screen_number)
         for number, screen in enumerate(self.screens):
             screen.number = number
-        if removed_screen_is_display:
+        # Only reselect if no display screen is left, so remaining displays of a multi-display setup are kept
+        if not self._has_display_screen():
             self.find_new_display_screen()
         ConfigScreenChangedEmitter().emit()
 
@@ -423,7 +463,9 @@ class ScreenList(metaclass=Singleton):
         """
         for screen in self.screens:
             screen.is_primary = self.application.primaryScreen().geometry() == screen.geometry
-        self.find_new_display_screen()
+        # Keep an existing multi-display configuration as it is
+        if not self._has_multiple_displays():
+            self.find_new_display_screen()
         ConfigScreenChangedEmitter().emit()
 
 

@@ -1386,7 +1386,7 @@ def test_update_preview_live(settings: Settings):
 
     # THEN: A screen_grab should have been called
     assert 0 == slide_controller.slide_preview.setPixmap.call_count, 'setPixmap should NOT have been called'
-    assert 0 == slide_controller.display.preview.call_count, 'display.preview() should NOT have been called'
+    assert 0 == slide_controller.displays[0].preview.call_count, 'display.preview() should NOT have been called'
     assert 1 == slide_controller.display_maindisplay.call_count, 'display_maindisplay() should have been called'
 
 
@@ -1427,7 +1427,7 @@ def test_update_preview_live_hidden_blank(settings: Settings):
 
     # THEN: A screen_grab should NOT have been called
     assert 0 == slide_controller.slide_preview.setPixmap.call_count, 'setPixmap should NOT have been called'
-    assert 0 == slide_controller.display.preview.call_count, 'display.preview() should NOT have been called'
+    assert 0 == slide_controller.displays[0].preview.call_count, 'display.preview() should NOT have been called'
     assert 0 == slide_controller.display_maindisplay.call_count, 'display_maindisplay() should NOT have been called'
 
     # WHEN: Setting 'core/live preview shows blank screen' is active and update_preview is called
@@ -1436,7 +1436,7 @@ def test_update_preview_live_hidden_blank(settings: Settings):
 
     # THEN: A screen_grab should NOT have been called
     assert 0 == slide_controller.slide_preview.setPixmap.call_count, 'setPixmap should NOT have been called'
-    assert 0 == slide_controller.display.preview.call_count, 'display.preview() should NOT have been called'
+    assert 0 == slide_controller.displays[0].preview.call_count, 'display.preview() should NOT have been called'
     assert 0 == slide_controller.display_maindisplay.call_count, 'display_maindisplay() should NOT have been called'
 
 

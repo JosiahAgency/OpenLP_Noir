@@ -329,6 +329,13 @@ def test_screen_to_dict():
     assert screen_dict == expected_screen
 
 
+def test_screen_to_dict_with_theme_overrides():
+    """Test that per-plugin theme overrides are persisted only when configured."""
+    screen = Screen(1, QtCore.QRect(0, 0, 1920, 1080), theme_overrides={'songs': 'Widescreen'})
+
+    assert screen.to_dict()['theme_overrides'] == {'songs': 'Widescreen'}
+
+
 def test_screen_update():
     """Test that updating a screen object from a dictionary results in the correct attributes"""
     # GIVEN: A screen object and a dictionary with updated values
@@ -348,6 +355,27 @@ def test_screen_update():
     assert screen.is_display is True
     assert screen.geometry == QtCore.QRect(0, 0, 3840, 2160)
     assert screen.custom_geometry == QtCore.QRect(10, 10, 1900, 1060)
+
+
+def test_screen_update_theme_overrides():
+    """Test that per-plugin theme overrides are restored from settings."""
+    screen = Screen(1, QtCore.QRect(0, 0, 1920, 1080))
+    screen.update({'theme_overrides': {'songs': 'Widescreen'}})
+
+    assert screen.theme_overrides == {'songs': 'Widescreen'}
+
+
+def test_screen_update_migrates_legacy_theme_override():
+    """Test that a legacy screen-wide theme is migrated to each supported plugin."""
+    screen = Screen(1, QtCore.QRect(0, 0, 1920, 1080))
+    screen.update({'theme_override': 'Widescreen'})
+
+    assert screen.theme_overrides == {
+        'songs': 'Widescreen',
+        'bibles': 'Widescreen',
+        'timer': 'Widescreen',
+        'egwlibrary': 'Widescreen'
+    }
 
 
 def test_screen_update_bad_geometry():
