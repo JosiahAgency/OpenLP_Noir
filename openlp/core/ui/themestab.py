@@ -21,6 +21,8 @@
 """
 The Themes configuration tab
 """
+from functools import partial
+
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from openlp.core.common import ThemeLevel
@@ -54,9 +56,13 @@ class ThemesTab(SettingsTab):
     def setup_ui(self):
         """
         Set up the UI
+
+        Left column: everything about which theme gets picked (global theme, theme level, universal settings).
+        Right column: the per-plugin, per-display overrides, which need the most room.
         """
         self.setObjectName('ThemesTab')
         super(ThemesTab, self).setup_ui()
+        # Global theme
         self.global_group_box = QtWidgets.QGroupBox(self.left_column)
         self.global_group_box.setObjectName('global_group_box')
         self.global_group_box_layout = QtWidgets.QVBoxLayout(self.global_group_box)
@@ -71,19 +77,8 @@ class ThemesTab(SettingsTab):
         self.default_list_view.setObjectName('default_list_view')
         self.global_group_box_layout.addWidget(self.default_list_view)
         self.left_layout.addWidget(self.global_group_box)
-        self.universal_group_box = QtWidgets.QGroupBox(self.left_column)
-        self.universal_group_box.setObjectName('universal_group_box')
-        self.universal_group_box_layout = QtWidgets.QVBoxLayout(self.universal_group_box)
-        self.universal_group_box_layout.setObjectName('universal_group_box_layout')
-        self.item_transitions_check_box = QtWidgets.QCheckBox(self.universal_group_box)
-        self.item_transitions_check_box.setObjectName('item_transitions_check_box')
-        self.universal_group_box_layout.addWidget(self.item_transitions_check_box)
-        self.theme_hot_reload = QtWidgets.QCheckBox(self.universal_group_box)
-        self.theme_hot_reload.setObjectName('theme_hot_reload')
-        self.universal_group_box_layout.addWidget(self.theme_hot_reload)
-        self.left_layout.addWidget(self.universal_group_box)
-        self.left_layout.addStretch()
-        self.level_group_box = QtWidgets.QGroupBox(self.right_column)
+        # Theme level (sits directly under the global theme it falls back to)
+        self.level_group_box = QtWidgets.QGroupBox(self.left_column)
         self.level_group_box.setObjectName('level_group_box')
         self.level_layout = QtWidgets.QFormLayout(self.level_group_box)
         self.level_layout.setLabelAlignment(QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignTop)
@@ -111,7 +106,21 @@ class ThemesTab(SettingsTab):
             rect.setTop(rect.top() + label_top_margin)
             label.setFrameRect(rect)
             label.setWordWrap(True)
-        self.right_layout.addWidget(self.level_group_box)
+        self.left_layout.addWidget(self.level_group_box)
+        # Universal settings
+        self.universal_group_box = QtWidgets.QGroupBox(self.left_column)
+        self.universal_group_box.setObjectName('universal_group_box')
+        self.universal_group_box_layout = QtWidgets.QVBoxLayout(self.universal_group_box)
+        self.universal_group_box_layout.setObjectName('universal_group_box_layout')
+        self.item_transitions_check_box = QtWidgets.QCheckBox(self.universal_group_box)
+        self.item_transitions_check_box.setObjectName('item_transitions_check_box')
+        self.universal_group_box_layout.addWidget(self.item_transitions_check_box)
+        self.theme_hot_reload = QtWidgets.QCheckBox(self.universal_group_box)
+        self.theme_hot_reload.setObjectName('theme_hot_reload')
+        self.universal_group_box_layout.addWidget(self.theme_hot_reload)
+        self.left_layout.addWidget(self.universal_group_box)
+        self.left_layout.addStretch()
+        # Per-plugin display themes (right column, one tab per display)
         self.display_theme_group_box = QtWidgets.QGroupBox(self.right_column)
         self.display_theme_group_box.setObjectName('display_theme_group_box')
         self.display_theme_group_layout = QtWidgets.QVBoxLayout(self.display_theme_group_box)
@@ -121,16 +130,16 @@ class ThemesTab(SettingsTab):
         self.display_theme_info = QtWidgets.QLabel(self.display_theme_group_box)
         self.display_theme_info.setWordWrap(True)
         self.display_theme_group_layout.addWidget(self.display_theme_info)
-        self.display_theme_grid_widget = QtWidgets.QWidget(self.display_theme_group_box)
-        self.display_theme_grid = QtWidgets.QGridLayout(self.display_theme_grid_widget)
-        self.display_theme_group_layout.addWidget(self.display_theme_grid_widget)
+        self.display_theme_tabs = QtWidgets.QTabWidget(self.display_theme_group_box)
+        self.display_theme_tabs.setObjectName('display_theme_tabs')
+        self.display_theme_group_layout.addWidget(self.display_theme_tabs)
         self.right_layout.addWidget(self.display_theme_group_box)
         self.right_layout.addStretch()
         self.song_level_radio_button.clicked.connect(self.on_song_level_button_clicked)
         self.service_level_radio_button.clicked.connect(self.on_service_level_button_clicked)
         self.global_level_radio_button.clicked.connect(self.on_global_level_button_clicked)
         self.default_combo_box.activated.connect(self.on_default_combo_box_changed)
-        self.display_theme_check_box.toggled.connect(self.display_theme_grid_widget.setEnabled)
+        self.display_theme_check_box.toggled.connect(self.display_theme_tabs.setEnabled)
         Registry().register_function('theme_update_list', self.update_theme_list)
 
     def retranslate_ui(self):
@@ -147,9 +156,8 @@ class ThemesTab(SettingsTab):
         self.display_theme_check_box.setText(
             translate('OpenLP.ThemesTab', 'Use per-plugin themes on each display'))
         self.display_theme_info.setText(
-            translate('OpenLP.ThemesTab', 'Selected themes override the service and global theme for that plugin '
-                                          'on the selected display. Leave a display set to follow OpenLP themes to '
-                                          'use the normal theme behavior.'))
+            translate('OpenLP.ThemesTab', 'Choose a theme per plugin for each display. These override the service '
+                                          'and global theme. Displays marked with \u2022 have overrides.'))
         self.song_level_radio_button.setText(translate('OpenLP.ThemesTab', 'S&ong Level'))
         self.song_level_label.setText(
             translate('OpenLP.ThemesTab', 'Use the theme from each song in the database. If a song doesn\'t have a '
@@ -174,7 +182,7 @@ class ThemesTab(SettingsTab):
         self.item_transitions_check_box.setChecked(self.settings.value('themes/item transitions'))
         self.theme_hot_reload.setChecked(self.settings.value('themes/hot reload'))
         self.display_theme_check_box.setChecked(self.settings.value('themes/use per plugin display themes'))
-        self.display_theme_grid_widget.setEnabled(self.display_theme_check_box.isChecked())
+        self.display_theme_tabs.setEnabled(self.display_theme_check_box.isChecked())
         if Registry().has('theme_manager'):
             theme_names = Registry().get('theme_manager').get_theme_names()
         else:
@@ -226,38 +234,89 @@ class ThemesTab(SettingsTab):
         self.tab_visited = False
 
     def tab_visible(self):
-        """Refresh the display columns when the configured monitors change."""
+        """Refresh the display tabs when the configured monitors change."""
         current_values = {key: combo_box.currentData() for key, combo_box in self.display_theme_combos.items()}
         self._build_display_theme_grid(self._theme_names, current_values)
 
     def _build_display_theme_grid(self, theme_names, current_values=None):
-        """Build the plugin-by-display theme selector grid."""
+        """Build one tab per display, each with a plugin-by-theme form."""
         self._theme_names = list(theme_names)
+        self._theme_icons = {}
         current_values = current_values or {}
+        previous_index = self.display_theme_tabs.currentIndex()
         self.display_theme_combos = {}
-        while self.display_theme_grid.count():
-            item = self.display_theme_grid.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+        self._display_theme_tab_index = {}
+        while self.display_theme_tabs.count():
+            page = self.display_theme_tabs.widget(0)
+            self.display_theme_tabs.removeTab(0)
+            page.deleteLater()
         screens = [screen for screen in ScreenList() if screen.is_display]
         self._display_theme_screens = {screen.number: screen for screen in screens}
-        self.display_theme_grid.addWidget(QtWidgets.QLabel(translate('OpenLP.ThemesTab', 'Plugin')), 0, 0)
-        for column, screen in enumerate(screens, start=1):
-            self.display_theme_grid.addWidget(QtWidgets.QLabel(str(screen)), 0, column)
-        for row, (plugin_name, plugin_label) in enumerate(self.DISPLAY_THEME_PLUGINS, start=1):
-            label = QtWidgets.QLabel(translate('OpenLP.ThemesTab', plugin_label))
-            self.display_theme_grid.addWidget(label, row, 0)
-            for column, screen in enumerate(screens, start=1):
-                combo_box = QtWidgets.QComboBox(self.display_theme_grid_widget)
-                combo_box.setObjectName(f'{plugin_name}_{screen.number}_theme_combo_box')
-                combo_box.addItem(translate('OpenLP.ThemesTab', 'Follow OpenLP themes'), None)
-                for theme_name in self._theme_names:
-                    combo_box.addItem(theme_name, theme_name)
-                selected_theme = current_values.get(
-                    (screen.number, plugin_name), screen.theme_overrides.get(plugin_name))
-                combo_box.setCurrentIndex(max(combo_box.findData(selected_theme), 0))
-                self.display_theme_grid.addWidget(combo_box, row, column)
-                self.display_theme_combos[(screen.number, plugin_name)] = combo_box
+        for index, screen in enumerate(screens):
+            page = self._build_display_theme_page(screen, current_values)
+            self.display_theme_tabs.addTab(page, str(screen))
+            self._display_theme_tab_index[screen.number] = index
+            self._update_display_tab_title(screen.number)
+        if 0 <= previous_index < self.display_theme_tabs.count():
+            self.display_theme_tabs.setCurrentIndex(previous_index)
+
+    def _build_display_theme_page(self, screen, current_values):
+        """Build the plugin/theme form for a single display."""
+        page = QtWidgets.QWidget()
+        page_layout = QtWidgets.QVBoxLayout(page)
+        form = QtWidgets.QFormLayout()
+        form.setFieldGrowthPolicy(QtWidgets.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        for plugin_name, plugin_label in self.DISPLAY_THEME_PLUGINS:
+            combo_box = QtWidgets.QComboBox(page)
+            combo_box.setObjectName(f'{plugin_name}_{screen.number}_theme_combo_box')
+            combo_box.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Fixed)
+            combo_box.setIconSize(QtCore.QSize(48, 27))
+            combo_box.addItem(translate('OpenLP.ThemesTab', 'Follow OpenLP themes'), None)
+            for theme_name in self._theme_names:
+                combo_box.addItem(self._theme_icon(theme_name), theme_name, theme_name)
+            selected_theme = current_values.get(
+                (screen.number, plugin_name), screen.theme_overrides.get(plugin_name))
+            combo_box.setCurrentIndex(max(combo_box.findData(selected_theme), 0))
+            combo_box.currentIndexChanged.connect(partial(self._on_display_theme_changed, screen.number))
+            form.addRow(translate('OpenLP.ThemesTab', plugin_label), combo_box)
+            self.display_theme_combos[(screen.number, plugin_name)] = combo_box
+        page_layout.addLayout(form)
+        reset_button = QtWidgets.QPushButton(translate('OpenLP.ThemesTab', 'Reset this display'), page)
+        reset_button.setObjectName(f'reset_{screen.number}_themes_button')
+        reset_button.clicked.connect(partial(self._reset_display_themes, screen.number))
+        page_layout.addWidget(reset_button, 0, QtCore.Qt.AlignmentFlag.AlignRight)
+        page_layout.addStretch()
+        return page
+
+    def _theme_icon(self, theme_name):
+        """Return a small thumbnail for a theme, or an empty icon if there is none."""
+        if theme_name not in self._theme_icons:
+            icon = QtGui.QIcon()
+            if Registry().has('theme_manager'):
+                pixmap = QtGui.QPixmap(str(self.theme_manager.theme_path / f'{theme_name}.png'))
+                if not pixmap.isNull():
+                    icon = QtGui.QIcon(pixmap.scaled(48, 27, QtCore.Qt.AspectRatioMode.KeepAspectRatio,
+                                                     QtCore.Qt.TransformationMode.SmoothTransformation))
+            self._theme_icons[theme_name] = icon
+        return self._theme_icons[theme_name]
+
+    def _on_display_theme_changed(self, screen_number, _index=None):
+        """Keep the tab title marker in sync with the selections."""
+        self._update_display_tab_title(screen_number)
+
+    def _update_display_tab_title(self, screen_number):
+        """Mark a display's tab when any plugin on it has a theme override."""
+        has_overrides = any(combo_box.currentData() for (number, _), combo_box in self.display_theme_combos.items()
+                            if number == screen_number)
+        title = str(self._display_theme_screens[screen_number])
+        self.display_theme_tabs.setTabText(self._display_theme_tab_index[screen_number],
+                                           f'{title} \u2022' if has_overrides else title)
+
+    def _reset_display_themes(self, screen_number):
+        """Set every plugin on one display back to following OpenLP themes."""
+        for (number, _), combo_box in self.display_theme_combos.items():
+            if number == screen_number:
+                combo_box.setCurrentIndex(0)
 
     def on_song_level_button_clicked(self):
         """
