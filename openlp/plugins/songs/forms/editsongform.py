@@ -1366,21 +1366,20 @@ class EditSongForm(QtWidgets.QDialog, RegistryProperties):
         self.songbooks = []
         self.topics = []
 
-        """
     def reject(self):
-        Exit Dialog and do not save
-        """
         log.debug('SongEditForm.reject')
         self.clear_caches()
         QtWidgets.QDialog.reject(self)
+
+
 
     def accept(self):
         """
         Exit Dialog and save song if valid
         """
         log.debug('SongEditForm.accept')
-        self.clear_caches()
         if self._validate_song():
+            self.clear_caches()
             self.save_song()
             self.song.init_on_load(force_song_detail_recalculation=True)
             self.song = None
